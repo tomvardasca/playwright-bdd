@@ -10,6 +10,7 @@ import { BddStepInvoker, BddStepFn } from './bddStepInvoker';
 import { TestTypeCommon } from '../playwright/types';
 import { TestInfo } from '@playwright/test';
 import { BddTestData } from '../bddData/types';
+import { findBddTestData } from '../bddData/findByLine';
 import { BddContext } from './bddContext';
 import { BddStepFixture, BddStepState } from './bddStepState';
 import { PromptFixture } from '../ai/promptAttachment';
@@ -110,9 +111,7 @@ export const test = base.extend<BddTestFixtures>({
       // Playwright exposes feature locations when a source map is applied,
       // and generated test locations when source maps are disabled or invalid.
       const sourceMapped = isSourceMapped(testInfo.file);
-      const bddTestData = $bddFileData.find((data) =>
-        sourceMapped ? data.pickleLine === testInfo.line : data.pwTestLine === testInfo.line,
-      );
+      const bddTestData = findBddTestData($bddFileData, testInfo.line, sourceMapped);
       await use(bddTestData);
     },
     fixtureOptions,

@@ -8,6 +8,7 @@ import {
   test,
   TestDir,
 } from '../_helpers/index.mjs';
+import { getMessagesFromFile } from '../_helpers/reports/messages.mjs';
 
 const testDir = new TestDir(import.meta);
 const featureFile = 'features/source-maps.feature';
@@ -35,6 +36,7 @@ test(testDir.name, () => {
   expect(stdout).toContain('message4');
   expect(stdout).toContain('scenario 2 message');
   expect(stdout).toContain('5 passed');
+  expect(getReportedPickleLines()).toEqual([3, 11, 12, 20, 24]);
 
   testDir.expectFileNotExist(sourceMapFile);
 
@@ -71,6 +73,11 @@ test(`${testDir.name} (disabled)`, () => {
   const sourceHash = crypto.createHash('sha1').update(featureContent).digest('hex').slice(0, 8);
   testDir.expectFileContains(generatedFile, `// Source hash: ${sourceHash}`);
 });
+
+function getReportedPickleLines() {
+  const messages = getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
+  return messages.filter(({ pickle }) => pickle).map(({ pickle }) => pickle.location.line);
+}
 
 function checkReporterStepLocations(expectedLocations) {
   const projectDir = testDir.getAbsPath('.');

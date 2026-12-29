@@ -20,6 +20,7 @@ import { relativeToCwd } from '../../../utils/paths';
 import { TestRun } from './TestRun';
 import { getSpecFileByFeatureFile } from '../../../generate/paths';
 import { isSourceMapped } from '../../../playwright/utils';
+import { findBddTestData } from '../../../bddData/findByLine';
 
 export class MessagesBuilder {
   private report = {
@@ -72,12 +73,7 @@ export class MessagesBuilder {
       ? getSpecFileByFeatureFile(bddConfig, path.relative(bddConfig.configDir, test.location.file))
       : test.location.file;
     const { bddData, featureUri } = this.testFiles.getBddData(generatedFile);
-    // todo: move these line somewhere else
-    const bddTestData = bddData.find((data) =>
-      sourceMapped
-        ? data.pickleLine === test.location.line
-        : data.pwTestLine === test.location.line,
-    );
+    const bddTestData = findBddTestData(bddData, test.location.line, sourceMapped);
     if (!bddTestData) {
       const filePath = relativeToCwd(test.location.file);
       throw new Error(`Cannot find bddTestData for ${filePath}:${test.location.line}`);

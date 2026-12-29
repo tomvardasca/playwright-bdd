@@ -4,6 +4,37 @@ import { test, expect, TestDir, normalize } from '../_helpers/index.mjs';
 
 const testDir = new TestDir(import.meta);
 
+test(`${testDir.name} (looks up BDD test data by feature or generated line in any order)`, async () => {
+  const { findBddTestData } = await import('../../dist/bddData/findByLine.js');
+  const data = [
+    { pickleLine: 3, pwTestLine: 6 },
+    { pickleLine: 6, pwTestLine: 10 },
+    { pickleLine: 15, pwTestLine: 14 },
+  ];
+
+  expect(findBddTestData(data, 14, false)).toBe(data[2]);
+  expect(findBddTestData(data, 6, true)).toBe(data[1]);
+  expect(findBddTestData(data, 6, false)).toBe(data[0]);
+  expect(findBddTestData(data, 14, true)).toBeUndefined();
+  expect(findBddTestData([], 6, false)).toBeUndefined();
+});
+
+test(`${testDir.name} (finds exact pickle lines without scanning every row)`, async () => {
+  const { findPickleByLine } = await import('../../dist/bddData/findByLine.js');
+  let reads = 0;
+  const pickles = Array.from({ length: 1024 }, (_, index) => ({
+    get location() {
+      reads++;
+      return { line: 2 * index + 1 };
+    },
+  }));
+
+  expect(findPickleByLine(pickles, 2047)).toBe(pickles.at(-1));
+  expect(findPickleByLine(pickles, 2046)).toBeUndefined();
+  expect(findPickleByLine(pickles, 1)).toBe(pickles[0]);
+  expect(reads).toBeLessThan(pickles.length);
+});
+
 test(`${testDir.name} (finalizePattern)`, async () => {
   const modulePath = path.resolve('dist/utils/paths.js');
   const { finalizePattern } = await import(pathToFileURL(modulePath));
