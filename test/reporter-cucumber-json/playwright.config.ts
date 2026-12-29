@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { defineBddConfig, cucumberReporter } from 'playwright-bdd';
 
 const testDir = defineBddConfig({
-  features: ['features/*.feature'],
+  features: process.env.FEATURES || 'features/*.feature',
   steps: ['features/*.ts'],
 });
 

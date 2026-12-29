@@ -2,7 +2,6 @@
  * Based on: https://github.com/cucumber/cucumber-js/blob/main/src/formatter/helpers/gherkin_document_parser.ts
  */
 
-/* eslint-disable max-nested-callbacks */
 import * as messages from '@cucumber/messages';
 import { doesHaveValue } from '../valueChecker';
 
@@ -72,18 +71,23 @@ export function getGherkinExampleRuleMap(
 }
 
 export function getGherkinScenarioLocationMap(
-  gherkinDocument: messages.GherkinDocument,
+  feature: messages.Feature,
+  scenarioMap: Record<string, messages.Scenario>,
 ): Record<string, messages.Location> {
   const locationMap: Record<string, messages.Location> = {};
-  const scenarioMap: Record<string, messages.Scenario> = getGherkinScenarioMap(gherkinDocument);
-  Object.keys(scenarioMap).forEach((id) => {
-    const scenario = scenarioMap[id];
-    locationMap[id] = scenario.location;
-    if (doesHaveValue(scenario.examples)) {
-      scenario.examples.forEach((x) =>
-        x.tableBody.forEach((tableRow) => (locationMap[tableRow.id] = tableRow.location)),
-      );
+  const addLocation = (node: messages.Scenario | messages.TableRow | messages.Tag) => {
+    locationMap[node.id] = node.location;
+  };
+
+  // The JSON reporter has historically omitted line numbers for Rule tags.
+  feature.tags.forEach(addLocation);
+  for (const scenario of Object.values(scenarioMap)) {
+    addLocation(scenario);
+    scenario.tags.forEach(addLocation);
+    for (const examples of scenario.examples) {
+      examples.tags.forEach(addLocation);
+      examples.tableBody.forEach(addLocation);
     }
-  });
+  }
   return locationMap;
 }
