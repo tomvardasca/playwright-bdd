@@ -4,15 +4,7 @@
 
 /* eslint-disable max-lines, max-params */
 
-import {
-  FeatureChild,
-  RuleChild,
-  Scenario,
-  Background,
-  Step,
-  Feature,
-  Rule,
-} from '@cucumber/messages';
+import { FeatureChild, RuleChild, Scenario, Step, Feature, Rule } from '@cucumber/messages';
 import path from 'node:path';
 import { Formatter, renderContentHash, renderSourceMapUrl } from './formatter';
 import { KeywordsMap, getKeywordsMap } from './i18n';
@@ -51,7 +43,7 @@ export class TestFile {
   private gherkinDocumentQuery: GherkinDocumentQuery;
   private stepFinder: StepFinder;
   private hooks: TestFileHooks;
-  private backgrounds: BackgroundGen[] = [];
+  private activeBackgrounds: BackgroundGen[] = [];
   private tests: TestGen[] = [];
   private sourceMap?: TestFileSourceMap;
 
@@ -115,8 +107,6 @@ export class TestFile {
       ...this.renderFileHeader(), // prettier-ignore
       ...suites,
     ];
-
-    this.renderInplaceBackgrounds();
 
     this.lines.push(...this.renderTechnicalSection());
 
@@ -218,39 +208,34 @@ export class TestFile {
   private renderDescribe(feature: Feature | Rule) {
     const specialTags = new SpecialTags(getTagNames(feature.tags));
     const lines: string[] = [];
-    feature.children.forEach((child) => {
-      lines.push(...this.renderChild(child));
-    });
+    let background: BackgroundGen | undefined;
+    for (const child of feature.children) {
+      if (child.background) {
+        background = new BackgroundGen(this.formatter, this.i18nKeywordsMap, child.background);
+        this.activeBackgrounds.push(background);
+      } else {
+        lines.push(...this.renderChild(child));
+      }
+    }
+
+    // Each suite's scenarios supply the fixtures and pickle step IDs for its Background.
+    if (background) this.activeBackgrounds.pop();
     return this.formatter.describe(feature.name, {
       specialTags,
+      background: background?.render(),
       children: lines,
       sourceLocation: feature.location,
     });
   }
 
-  // eslint-disable-next-line visual/complexity
   private renderChild(child: FeatureChild | RuleChild) {
     if ('rule' in child && child.rule) return this.renderDescribe(child.rule);
-    if (child.background) return this.renderBackgroundPlaceholder(child.background);
     if (child.scenario)
       return isScenarioOutline(child.scenario) // prettier-ignore
         ? this.renderScenarioOutline(child.scenario)
         : this.renderScenario(child.scenario);
 
     throw new Error(`Empty child: ${JSON.stringify(child)}`);
-  }
-
-  private renderBackgroundPlaceholder(bg: Background) {
-    const bgGen = new BackgroundGen(this.formatter, this.i18nKeywordsMap, bg);
-    this.backgrounds.push(bgGen);
-    return [bgGen.placeholder];
-  }
-
-  /**
-   * Insert test.beforeEach for Backgrounds
-   */
-  private renderInplaceBackgrounds() {
-    this.backgrounds.forEach((bg) => bg.renderInplace(this.lines));
   }
 
   private renderScenario(scenario: Scenario) {
@@ -306,7 +291,7 @@ export class TestFile {
       this.i18nKeywordsMap,
       this.stepFinder,
       this.formatter,
-      this.backgrounds,
+      this.activeBackgrounds,
       pickle,
       testTitle,
       gherkinSteps,

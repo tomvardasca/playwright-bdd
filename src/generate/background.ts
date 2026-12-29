@@ -17,10 +17,6 @@ export class BackgroundGen {
     private bg: Background,
   ) {}
 
-  get placeholder() {
-    return `// bg: ${this.bg.id}`;
-  }
-
   findGherkinStep(pickleStep: PickleStep) {
     return this.bg.steps.find((step) => pickleStep.astNodeIds.includes(step.id));
   }
@@ -32,22 +28,9 @@ export class BackgroundGen {
     }
   }
 
-  renderInplace(lines: string[]) {
-    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-      const line = lines[lineIndex];
-      const pos = line?.indexOf(this.placeholder) ?? -1;
-      if (pos >= 0) {
-        const indent = ' '.repeat(pos);
-        const bgLines = this.hasReferencedSteps() ? this.render().map((v) => `${indent}${v}`) : [];
-        lines.splice(lineIndex, 1, ...bgLines);
-        return;
-      }
-    }
+  render() {
+    if (!this.steps.size) return [];
 
-    throw new Error(`Background placeholder "${this.placeholder}" is not found in the file.`);
-  }
-
-  private render() {
     const bgFixtureNames: string[] = [];
     const stepLines = this.bg.steps.map((gherkinStep) => {
       const keywordEng = getKeywordEng(this.i18nKeywordsMap, gherkinStep.keyword);
@@ -73,10 +56,6 @@ export class BackgroundGen {
 
     const title = this.getTitle();
     return this.formatter.beforeEach(title, new Set(bgFixtureNames), stepLines);
-  }
-
-  private hasReferencedSteps() {
-    return this.steps.size > 0;
   }
 
   private getTitle() {
