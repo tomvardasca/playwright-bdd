@@ -7,7 +7,7 @@
 import { WorkerInfo } from '@playwright/test';
 import { fixtureParameterNames } from '../playwright/fixtureParameterNames';
 import { KeyValue, PlaywrightLocation, TestTypeCommon } from '../playwright/types';
-import { callWithTimeout } from '../utils';
+import { callWithTimeout, toBoolean } from '../utils';
 import { getLocationByOffset } from '../playwright/getLocationInFile';
 import { HookConstructorOptions, setTagsExpression } from './shared';
 import { TagsExpression } from '../steps/tags';
@@ -32,6 +32,7 @@ export type WorkerHook<Fixtures = object> = {
   options: WorkerHookOptions;
   fn: WorkerHookFn<Fixtures>;
   tagsExpression?: TagsExpression;
+  literalTag?: string;
   location: PlaywrightLocation;
   customTest?: TestTypeCommon;
   defaultTags?: string;
@@ -114,6 +115,18 @@ export function getWorkerHooksToRun(type: WorkerHookType, tags: string[]) {
     .filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
 }
 
+// Only discard unrelated tags when every tagged hook matches a single literal.
+// For compound or escaped expressions keep the complete scenario tags.
+export function getWorkerHookTagNames(type: WorkerHookType) {
+  const tags = new Set<string>();
+  for (const hook of workerHooks) {
+    if (hook.type !== type || !hook.tagsExpression) continue;
+    if (!hook.literalTag) return;
+    tags.add(hook.literalTag);
+  }
+  return tags;
+}
+
 export function getWorkerHooksFixtureNames(hooks: WorkerHook[]) {
   const fixtureNames = new Set<string>();
 
@@ -150,7 +163,8 @@ function getFnFromArgs(args: unknown[]) {
 }
 
 function addHook(hook: WorkerHook) {
-  setTagsExpression(hook);
+  const tags = setTagsExpression(hook).filter(toBoolean);
+  if (tags.length === 1 && /^@[\w:.-]+$/.test(tags[0])) hook.literalTag = tags[0];
   workerHooks.push(hook);
 }
 

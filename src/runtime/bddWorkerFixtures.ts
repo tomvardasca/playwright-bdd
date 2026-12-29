@@ -6,6 +6,7 @@ import { BDDConfig } from '../config/types';
 import { test as base, WorkerInfo } from '@playwright/test';
 import { getConfigFromEnv } from '../config/env';
 import {
+  getWorkerHookTagNames,
   getWorkerHooksToRun,
   runWorkerHooks,
   WorkerHook,
@@ -98,10 +99,17 @@ export const test = base.extend<NonNullable<unknown>, BddWorkerFixtures>({
   ],
 });
 
-function getWorkerHooksForFile(type: WorkerHookType, bddFileData: BddFileData) {
-  // Generation verifies that all non-skipped tests in a file match the same worker hooks.
-  const firstTest = bddFileData.find((data) => !data.skipped);
-  return firstTest ? getWorkerHooksToRun(type, firstTest.tags) : [];
+function* getWorkerHooksForFile(type: WorkerHookType, bddFileData: BddFileData) {
+  // Hooks and tags can change after generation, so deduplicate only within this lookup.
+  const hookTags = getWorkerHookTagNames(type);
+  const seen = new Set<string>();
+  for (const { skipped, tags } of bddFileData) {
+    if (skipped) continue;
+    const key = JSON.stringify(hookTags ? tags.filter((tag) => hookTags.has(tag)) : tags);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    yield* getWorkerHooksToRun(type, tags);
+  }
 }
 
 function getBddConfig(testDir: string) {

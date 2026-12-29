@@ -5,10 +5,15 @@ Feature: sample
   Scenario: Scenario 1
     Given a step
 
-  @scenario2
+  @active
   Scenario: Scenario 2
     Given a step
 
-  @scenario3
+  @active
   Scenario: Scenario 3
+    Given a step
+
+  @active
+  @other
+  Scenario: Scenario 4
     Given a step
