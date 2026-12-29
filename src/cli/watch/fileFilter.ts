@@ -1,14 +1,27 @@
+import type { Stats } from 'node:fs';
 import path from 'node:path';
 import { removeDuplicates } from '../../utils';
+import { isPathInside } from '../../utils/paths';
+import { isIgnoredByGitIgnore } from './gitIgnore';
+import type { WatchPaths } from './paths';
 
-export function isWatchedFile(
-  filePath: string,
-  extensions: string[],
-  directFilesToWatch: string[],
-) {
+const ALWAYS_IGNORED = new Set(['.git', 'node_modules', 'test-results', 'playwright-report']);
+
+export function isIgnoredPath(filePath: string, watchPaths: WatchPaths, stats?: Stats) {
   const absolutePath = path.resolve(filePath);
-  if (directFilesToWatch.includes(absolutePath)) return true;
-  return extensions.includes(path.extname(absolutePath).toLowerCase());
+  // Chokidar also checks paths before stat and on unlink. Only prune known regular files
+  // so directories remain watched for new and renamed files.
+  if (stats?.isFile() && !isWatchedFile(absolutePath, watchPaths)) return true;
+  return (
+    absolutePath.split(path.sep).some((part) => ALWAYS_IGNORED.has(part)) ||
+    watchPaths.ignoredPaths.some((ignoredPath) => isPathInside(ignoredPath, absolutePath)) ||
+    isIgnoredByGitIgnore(watchPaths.gitIgnores, absolutePath, stats)
+  );
+}
+
+export function isWatchedFile(absolutePath: string, watchPaths: WatchPaths) {
+  if (watchPaths.directFilesToWatch.includes(absolutePath)) return true;
+  return watchPaths.extensions.includes(path.extname(absolutePath).toLowerCase());
 }
 
 export function normalizeExtensions(extensions: string[]) {

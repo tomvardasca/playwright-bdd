@@ -7,7 +7,7 @@ import { findNearestExistingPath, isDirectory, isPathInside } from '../../utils/
 import { areGitIgnoresEqual, GitIgnore, loadGitIgnore } from './gitIgnore';
 import type { WatchMetadata } from './ipc';
 
-type WatchPaths = {
+export type WatchPaths = {
   /** Normalized file extensions that trigger regeneration. */
   extensions: string[];
   /** Generated output and user-excluded paths that Chokidar must ignore. */

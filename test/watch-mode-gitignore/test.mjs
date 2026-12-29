@@ -34,6 +34,24 @@ test(`${testDir.name}: custom gitignore`, async () => {
   }
 });
 
+test(`${testDir.name}: reloads a custom ignore file that matches itself`, async () => {
+  setup();
+  const ignoreFile = 'ignored/.custom-ignore';
+  testDir.writeFile(ignoreFile, '.custom-ignore\nignored-change.ts');
+  testDir.writeFile(ignoredChangeFile, '// initially ignored');
+  const watchProcess = new WatchProcess(testDir).start({
+    env: { WATCH_GIT_IGNORE: ignoreFile },
+  });
+
+  try {
+    await watchProcess.ready();
+    await watchProcess.changeAndWait(() => testDir.writeFile(ignoreFile, '.custom-ignore'));
+    await watchProcess.changeAndWait(() => testDir.writeFile(ignoredChangeFile, '// now watched'));
+  } finally {
+    await watchProcess.stop();
+  }
+});
+
 test(`${testDir.name}: gitignore false`, async () => {
   setup();
   const watchProcess = new WatchProcess(testDir).start({

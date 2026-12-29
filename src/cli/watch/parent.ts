@@ -1,20 +1,15 @@
 import path from 'node:path';
 import { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import type { Stats } from 'node:fs';
 import chokidar, { FSWatcher } from 'chokidar';
-import { areWatchPathsEqual, resolveWatchPaths } from './paths';
+import { areWatchPathsEqual, resolveWatchPaths, WatchPaths } from './paths';
 import { WatchChildMessage, WatchMetadata, StartGenerationMessage } from './ipc';
 import { logger } from '../../utils/logger';
-import { isPathInside } from '../../utils/paths';
-import { isWatchedFile } from './fileFilter';
+import { isIgnoredPath, isWatchedFile } from './fileFilter';
 import { forkWatchChild } from './child';
-import { isIgnoredByGitIgnore } from './gitIgnore';
 import { WatchOutput } from './output';
 
-const ALWAYS_IGNORED = new Set(['.git', 'node_modules', 'test-results', 'playwright-report']);
 const DEBOUNCE_MS = 100;
-type WatchPaths = ReturnType<typeof resolveWatchPaths>;
 
 export class WatchController {
   private output = new WatchOutput();
@@ -83,12 +78,16 @@ export class WatchController {
   private createWatcher(watchPaths: WatchPaths) {
     const watcher = chokidar.watch(watchPaths.roots, {
       ignoreInitial: true,
-      ignored: (filePath, stats) => this.isIgnored(filePath, stats),
+      ignored: (filePath, stats) => isIgnoredPath(filePath, watchPaths, stats),
     });
+    const handleFileChange = (filePath: string) => {
+      const absolutePath = path.resolve(filePath);
+      if (isWatchedFile(absolutePath, watchPaths)) this.scheduleRebuild(absolutePath);
+    };
     let isReady = false;
-    watcher.on('add', (filePath) => this.handleFileChange(filePath));
-    watcher.on('change', (filePath) => this.handleFileChange(filePath));
-    watcher.on('unlink', (filePath) => this.handleFileChange(filePath));
+    watcher.on('add', handleFileChange);
+    watcher.on('change', handleFileChange);
+    watcher.on('unlink', handleFileChange);
     watcher.once('ready', () => (isReady = true));
     // Attach before initialization finishes, but let updateWatcher report startup errors once.
     watcher.on('error', (error) => {
@@ -97,28 +96,9 @@ export class WatchController {
     return watcher;
   }
 
-  private isIgnored(filePath: string, stats?: Stats) {
-    const absolutePath = path.resolve(filePath);
-    if (absolutePath.split(path.sep).some((part) => ALWAYS_IGNORED.has(part))) return true;
-    if (!this.watchPaths) return false;
-    return (
-      this.watchPaths.ignoredPaths.some((ignoredPath) => isPathInside(ignoredPath, absolutePath)) ||
-      isIgnoredByGitIgnore(this.watchPaths.gitIgnores, absolutePath, stats)
-    );
-  }
-
-  private handleFileChange(filePath: string) {
-    if (
-      this.watchPaths &&
-      isWatchedFile(filePath, this.watchPaths.extensions, this.watchPaths.directFilesToWatch)
-    ) {
-      this.scheduleRebuild(filePath);
-    }
-  }
-
   private scheduleRebuild(changedFile?: string) {
     if (this.closePromise) return;
-    if (changedFile) this.changedFiles.add(path.resolve(changedFile));
+    if (changedFile) this.changedFiles.add(changedFile);
     if (this.activeChild) return this.handleChangeDuringGeneration(changedFile);
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
@@ -141,7 +121,7 @@ export class WatchController {
   }
 
   private isConfigFile(changedFile?: string) {
-    return changedFile !== undefined && path.resolve(changedFile) === this.resolvedConfigFile;
+    return changedFile !== undefined && changedFile === this.resolvedConfigFile;
   }
 
   private async handleWatcherUpdateFailure() {

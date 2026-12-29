@@ -53,6 +53,47 @@ test(`${testDir.name}: include paths`, async () => {
   }
 });
 
+test(`${testDir.name}: only watches directly included .txt files`, async () => {
+  setup();
+  const included = 'src/included.txt';
+  const other = 'src/other.txt';
+  testDir.writeFile(included, 'initial');
+  testDir.writeFile(other, 'initial');
+  const watchProcess = new WatchProcess(testDir).start({
+    env: { WATCH_INCLUDE: included, NODE_OPTIONS: '--import=./helpers/logWatches.mjs' },
+  });
+
+  try {
+    await watchProcess.ready();
+    expect(watchProcess.output).toContain(`[watch] ${normalize(included)}`);
+    expect(watchProcess.output).not.toContain(`[watch] ${normalize(other)}`);
+
+    const output = await watchProcess.changeAndWait(() => testDir.writeFile(included, 'updated'));
+    expect(output).toContain(`[bddgen] changed ${normalize(included)}`);
+  } finally {
+    await watchProcess.stop();
+  }
+});
+
+test(`${testDir.name}: detects renames to and from watched extensions`, async () => {
+  setup();
+  const ignored = testDir.getAbsPath('src/assets.txt/input.txt');
+  const watchedFile = 'src/assets.txt/input.TS';
+  const watched = testDir.getAbsPath(watchedFile);
+  testDir.writeFile(ignored, '// input');
+  const watchProcess = new WatchProcess(testDir).start();
+
+  try {
+    await watchProcess.ready();
+    const added = await watchProcess.changeAndWait(() => fs.renameSync(ignored, watched));
+    expect(added).toContain(`[bddgen] changed ${normalize(watchedFile)}`);
+    const removed = await watchProcess.changeAndWait(() => fs.renameSync(watched, ignored));
+    expect(removed).toContain(`[bddgen] changed ${normalize(watchedFile)}`);
+  } finally {
+    await watchProcess.stop();
+  }
+});
+
 test(`${testDir.name}: exclude paths`, async () => {
   setup();
   const watchProcess = new WatchProcess(testDir).start({
