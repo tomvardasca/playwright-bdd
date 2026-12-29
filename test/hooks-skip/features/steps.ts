@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { BeforeWorker, AfterWorker, BeforeScenario, AfterScenario, Given } from './fixtures';
 
-BeforeWorker(async ({ log, workerFixtureCommon }) => {
+BeforeWorker({ tags: '@scenario2 or @scenario3' }, async ({ log, workerFixtureCommon }) => {
   log(`BeforeAll 1`);
 });
 
@@ -17,7 +17,7 @@ BeforeScenario({ tags: '@scenario1' }, async ({ log, testFixture1 }) => {
   log(`Before 2 (@scenario1)`);
 });
 
-AfterWorker(async ({ log, workerFixtureCommon }) => {
+AfterWorker({ tags: '@scenario2 or @scenario3' }, async ({ log, workerFixtureCommon }) => {
   log(`AfterAll 1`);
 });
 

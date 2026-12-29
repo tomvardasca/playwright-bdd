@@ -10,6 +10,7 @@ import {
   runWorkerHooks,
   WorkerHook,
   WorkerHookRunInfo,
+  WorkerHookType,
 } from '../hooks/worker';
 import { loadSteps, resolveStepFiles } from '../steps/loader';
 import { BddFileData } from '../bddData/types';
@@ -58,20 +59,11 @@ export const test = base.extend<NonNullable<unknown>, BddWorkerFixtures>({
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async ({ $bddConfig }, use, $workerInfo) => {
       await use(async (test, customFixtures, bddFileData) => {
-        // Collect worker hooks for all tests in the file
-        // In fact, we could use only first test from bddFileData to get hooks,
-        // b/c we require that all tests in the file have the same beforeAll hooks.
-        // todo: filter out skipped tests
         const hooksToRun = new Map<WorkerHook, WorkerHookRunInfo>();
         const fixtures = { $workerInfo, ...customFixtures };
-        bddFileData
-          .filter((bddTestData) => !bddTestData.skipped)
-          .forEach((bddTestData) => {
-            // eslint-disable-next-line max-nested-callbacks
-            getWorkerHooksToRun('beforeAll', bddTestData.tags).forEach((hook) => {
-              hooksToRun.set(hook, { test, hook, fixtures });
-            });
-          });
+        for (const hook of getWorkerHooksForFile('beforeAll', bddFileData)) {
+          hooksToRun.set(hook, { test, hook, fixtures });
+        }
         await runWorkerHooks(hooksToRun);
       });
     },
@@ -93,15 +85,9 @@ export const test = base.extend<NonNullable<unknown>, BddWorkerFixtures>({
 
       await use((test, customFixtures, bddFileData) => {
         const fixtures = { $workerInfo, ...customFixtures };
-        bddFileData
-          .filter((bddTestData) => !bddTestData.skipped)
-          .forEach((bddTestData) => {
-            getWorkerHooksToRun('afterAll', bddTestData.tags)
-              // eslint-disable-next-line max-nested-callbacks
-              .filter((hook) => !hooksToRun.has(hook))
-              // eslint-disable-next-line max-nested-callbacks
-              .forEach((hook) => hooksToRun.set(hook, { test, hook, fixtures }));
-          });
+        for (const hook of getWorkerHooksForFile('afterAll', bddFileData)) {
+          if (!hooksToRun.has(hook)) hooksToRun.set(hook, { test, hook, fixtures });
+        }
       });
 
       // run AfterAll hooks in FILO order
@@ -111,6 +97,12 @@ export const test = base.extend<NonNullable<unknown>, BddWorkerFixtures>({
     fixtureOptions,
   ],
 });
+
+function getWorkerHooksForFile(type: WorkerHookType, bddFileData: BddFileData) {
+  // Generation verifies that all non-skipped tests in a file match the same worker hooks.
+  const firstTest = bddFileData.find((data) => !data.skipped);
+  return firstTest ? getWorkerHooksToRun(type, firstTest.tags) : [];
+}
 
 function getBddConfig(testDir: string) {
   const config = getConfigFromEnv(testDir);
