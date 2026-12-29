@@ -5,8 +5,7 @@ import { ConfigOption } from '../options';
 import { loadConfig as loadPlaywrightConfig } from '../../playwright/loadConfig';
 import { Logger } from '../../utils/logger';
 import { getEnvConfigs } from '../../config/env';
-import { assertConfigsCount } from './test';
-import { TestFilesGenerator } from '../../generate';
+import { assertConfigsCount, loadTestFilesGenerator } from './test';
 import { relativeToCwd } from '../../utils/paths';
 import { BDDConfig } from '../../config/types';
 import { StepDefinition } from '../../steps/stepDefinition';
@@ -17,29 +16,32 @@ type ExportCommandOptions = ConfigOption & {
   unusedSteps?: boolean;
 };
 
+type GeneratorClass = ReturnType<typeof loadTestFilesGenerator>;
+
 export const exportCommand = new Command('export')
   .description('Prints step definitions')
   .configureHelp({ showGlobalOptions: true })
   .option('--unused-steps', 'Output only unused steps')
   .action(async () => {
     const opts = exportCommand.optsWithGlobals<ExportCommandOptions>();
+    const TestFilesGenerator = loadTestFilesGenerator();
     const { resolvedConfigFile } = await loadPlaywrightConfig(opts.config);
     logger.log(`Using config: ${path.relative(process.cwd(), resolvedConfigFile)}`);
     const configs = Object.values(getEnvConfigs());
     assertConfigsCount(configs);
     if (opts.unusedSteps) {
-      await showUnusedStepsForConfigs(configs);
+      await showUnusedStepsForConfigs(configs, TestFilesGenerator);
     } else {
-      await showStepsForConfigs(configs);
+      await showStepsForConfigs(configs, TestFilesGenerator);
     }
   });
 
-async function showStepsForConfigs(configs: BDDConfig[]) {
+async function showStepsForConfigs(configs: BDDConfig[], Generator: GeneratorClass) {
   // here we don't need workers (as in test command) because if some step files
   // are already in node cache, we collected them.
   const steps = new Set<string>();
   const tasks = configs.map(async (config) => {
-    const stepDefinitions = await new TestFilesGenerator(config).extractSteps();
+    const stepDefinitions = await new Generator(config).extractSteps();
     stepDefinitions.forEach((s) => steps.add(`* ${formatStepText(s)}`));
   });
 
@@ -49,10 +51,10 @@ async function showStepsForConfigs(configs: BDDConfig[]) {
   steps.forEach((stepText) => logger.log(stepText));
 }
 
-async function showUnusedStepsForConfigs(configs: BDDConfig[]) {
+async function showUnusedStepsForConfigs(configs: BDDConfig[], Generator: GeneratorClass) {
   const steps = new Set<StepDefinition>();
   const tasks = configs.map(async (config) => {
-    const stepDefinitions = await new TestFilesGenerator(config).extractUnusedSteps();
+    const stepDefinitions = await new Generator(config).extractUnusedSteps();
     stepDefinitions.forEach((step) => steps.add(step));
   });
 
