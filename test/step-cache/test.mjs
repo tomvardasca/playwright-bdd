@@ -5,6 +5,7 @@ import {
   execPlaywrightTestWithError,
   expect,
   expectCalls,
+  normalize,
   test,
   TestDir,
 } from '../_helpers/index.mjs';
@@ -67,6 +68,78 @@ test(`${testDir.name}: reports all candidates when a cached step becomes ambiguo
   );
 });
 
+test(`${testDir.name}: skips unrelated short prefixes in generation and in the worker`, () => {
+  execPlaywrightTest(testDir.name, { env: largeRegistryEnv('literal-prefixes') });
+  const calls = readMatchCalls();
+  for (const i of [1, 12]) {
+    const tried = calls[`a step ${i} of ${i + 1}`];
+    expect(Object.keys(tried).filter((pattern) => pattern.startsWith('a step '))).toEqual([
+      `a step ${i} of {int}`,
+    ]);
+    expect(tried[`a step ${i} of {int}`]).toEqual({ calls: 2, matches: 2 });
+  }
+});
+
+test(`${testDir.name}: matches escapes, alternatives, optionals, RegExp and blocks`, () => {
+  execPlaywrightTest(testDir.name, { env: largeRegistryEnv('expressions') });
+});
+
+test(`${testDir.name}: filters overlapping candidates by keyword and tags on repeated steps`, () => {
+  execPlaywrightTest(testDir.name, {
+    env: { ...largeRegistryEnv('scoped'), MATCH_KEYWORDS: '1' },
+  });
+});
+
+test(`${testDir.name}: reports overlapping prefixes and RegExp in registration order`, () => {
+  const file = normalize('features/large-registry/steps.ts');
+  const variants = [
+    `  - Given 'an extra step' # ${file}:27`,
+    `  - Given '^an extra step$' # ${file}:28`,
+    `  - Given 'an {word} step' # ${file}:29`,
+    `  - Given 'an extra step' # ${file}:30`,
+  ].join('\n');
+  execPlaywrightTestWithError(testDir.name, ['Multiple definitions matched', variants], {
+    cmd: BDDGEN_CMD,
+    env: largeRegistryEnv('ambiguous'),
+  });
+});
+
+test(`${testDir.name}: preserves error order and retries matching after the registry grows`, async () => {
+  const { createBdd, defineParameterType } = await import('../../dist/index.js');
+  const { StepFinder } = await import('../../dist/steps/finder.js');
+  const { Given } = createBdd();
+  const finder = new StepFinder({ useStepIndex: false });
+  const find = (text) => finder.findDefinitions({ text });
+  for (let i = 0; i < 100; i++) Given(`a step ${i}`, () => {});
+
+  expect(find('a step 1')).toHaveLength(1);
+  expect(find('another step 1')).toHaveLength(0);
+
+  defineParameterType({ name: 'first', regexp: /blue/ });
+  defineParameterType({ name: 'second', regexp: /blue/ });
+  Given(/^(blue)$/, () => {});
+  Given('another step {count}', () => {});
+
+  expect(() => find('blue')).toThrow('matches multiple parameter types');
+  expect(() => find('a step 1')).toThrow("Undefined parameter type 'count'");
+  expect(() => find('a step 2')).toThrow("Undefined parameter type 'count'");
+
+  defineParameterType({ name: 'count', regexp: /\d+/ });
+  expect(find('another step 1')).toHaveLength(1);
+  expect(find('another step 2')).toHaveLength(1);
+});
+
 function expectStepMatchCalls(expected) {
-  expect(JSON.parse(testDir.getFileContents(matchCallsFile))).toMatchObject(expected);
+  expect(readMatchCalls()).toMatchObject(expected);
+}
+
+function largeRegistryEnv(feature) {
+  return {
+    FEATURES: `features/large-registry/${feature}.feature`,
+    STEPS: 'features/large-registry/steps.ts',
+  };
+}
+
+function readMatchCalls() {
+  return JSON.parse(testDir.getFileContents(matchCallsFile));
 }

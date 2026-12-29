@@ -53,7 +53,7 @@ export type StepMatchInput = {
   dataTable?: DataTable;
 };
 
-export function matchDefinitions(definitions: readonly StepDefinition[], step: StepMatchInput) {
+export function matchDefinitions(definitions: Iterable<StepDefinition>, step: StepMatchInput) {
   const matches: MatchedStepDefinition[] = [];
   for (const definition of definitions) {
     const match = definition.matchStep(step);

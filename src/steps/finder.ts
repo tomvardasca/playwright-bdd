@@ -8,6 +8,7 @@ import { BDDConfig } from '../config/types';
 import { matchDefinitions, StepMatchInput } from './stepDefinition';
 import { MatchedStepDefinition } from './matchedStepDefinition';
 import { matchWithStepIndex } from './stepIndex';
+import { getStepCandidates } from './stepPrefixes';
 import { matchFromCache, updateCache } from './cache';
 
 export class StepFinder {
@@ -33,7 +34,7 @@ export class StepFinder {
 
     const matchedDefinitions = this.config.useStepIndex
       ? matchWithStepIndex(stepDefinitions, step)
-      : matchDefinitions(stepDefinitions, step);
+      : matchDefinitions(getStepCandidates(step.text), step);
 
     updateCache(step, matchedDefinitions);
 
