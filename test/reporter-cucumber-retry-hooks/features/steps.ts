@@ -4,7 +4,12 @@ import { expect, TestInfo } from '@playwright/test';
 type World = { testInfo: TestInfo; data: BddTestFixtures['$bddTestData'] };
 
 export const testWithWorld = test.extend<{ world: World }>({
-  world: ({ $bddTestData }, use, testInfo) => use({ testInfo, data: $bddTestData }),
+  world: ({ $bddFileData, $bddTestData, $tags }, use, testInfo) => {
+    expect($bddFileData).toContain($bddTestData);
+    expect($bddTestData?.tags).toBe($tags);
+    expect(new Set($bddFileData.map((row) => row.tags)).size).toBe($bddFileData.length);
+    return use({ testInfo, data: $bddTestData });
+  },
 });
 
 const { Given, BeforeAll } = createBdd(testWithWorld, { worldFixture: 'world' });

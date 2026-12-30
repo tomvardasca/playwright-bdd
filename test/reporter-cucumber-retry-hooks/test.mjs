@@ -38,21 +38,48 @@ test(testDir.name, () => {
 test(`${testDir.name}: preserves escaped arguments in a retried, source-mapped Example`, () => {
   testDir.clearDir('actual-reports');
   const feature = 'features/large-metadata.feature';
-  // Ten steps per Example put this file at the threshold for storing rows as JSON strings.
+  // Ten steps per Example put this file at the threshold for JSON lines.
   execPlaywrightTest(testDir.name, {
     cmd: `${DEFAULT_CMD} ${feature}:26`,
     env: { FEATURES: feature, SOURCE_MAPS: 'true' },
   });
 
   const value = '" \' ` ${literal} \\path\nnext line';
-  testDir.expectFileContains(`.features-gen/${feature}.spec.js`, 'JSON.parse(');
+  const spec = `.features-gen/${feature}.spec.js`;
+  testDir.expectFileContains(spec, 'JSON.parse(');
+  // Older reporters parse each line once and expect an object, even for large files.
+  const lines = testDir.getFileContents(spec).split(/\r?\n/);
+  const end = lines.findIndex((line) => line.endsWith('// bdd-data-end'));
+  const row = JSON.parse(lines[end - 1].replace(/,$/, ''));
+  expect(row.pickleLine).toBe(26);
+  expect(row.steps[0].textWithKeyword).toBe(`Given a step with ${value}`);
   const messages = readMessages();
   expect(formatMessagesReport(messages)).toContain(
     `Scenario: Scenario 10 [attempt 1]\n  PASS setup all\n  PASS a step with ${value}`,
   );
   const { testCase } = messages.find((message) => message.testCase);
+  const attempts = messages.filter((message) => message.testCaseStarted);
+  expect(attempts.map(({ testCaseStarted }) => testCaseStarted.testCaseId)).toEqual([
+    testCase.id,
+    testCase.id,
+  ]);
   const step = testCase.testSteps.find((step) => step.pickleStepId);
   expect(step.stepMatchArgumentsLists[0].stepMatchArguments[0].group.value).toBe(value);
+});
+
+test(`${testDir.name}: reads earlier serialized rows with mixed line endings`, async () => {
+  const { BddDataExtractor } = await import('../../dist/bddData/extractor.js');
+  const uri = 'features/nested path/example.feature';
+  const row = { pwTestLine: 8, pickleLine: 3, tags: ['@tag'], steps: [] };
+  const spec = [
+    `// Generated from: ${uri}\r`,
+    'const bddFileData = [ // bdd-data-start\r',
+    `  ${JSON.stringify(JSON.stringify(row))},`,
+    '].map((json) => JSON.parse(json)); // bdd-data-end\r',
+  ].join('\n');
+  const reader = new BddDataExtractor('example.feature.spec.js', spec);
+  expect(reader.extractFeatureUri()).toBe(uri);
+  expect(reader.extract()).toEqual([row]);
 });
 
 function assertReport() {
