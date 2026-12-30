@@ -43,7 +43,7 @@ async function readCurrent(file: string, pending?: ReturnType<typeof readAhead>)
 }
 
 async function readAhead(file: string, signal: AbortSignal) {
-  const stats = await stat(file);
+  const stats = await lstat(file);
   // A speculative open of a named pipe can block a worker even after an earlier read fails.
   if (!stats?.isFile() || stats.size > MAX_SOURCE_BYTES || signal.aborted) return;
   try {
@@ -61,7 +61,7 @@ async function readAhead(file: string, signal: AbortSignal) {
 }
 
 async function unchanged(file: string, before: fs.Stats) {
-  const after = await stat(file);
+  const after = await lstat(file);
   return (
     after?.dev === before.dev &&
     after.ino === before.ino &&
@@ -71,9 +71,10 @@ async function unchanged(file: string, before: fs.Stats) {
   );
 }
 
-async function stat(file: string) {
+async function lstat(file: string) {
   try {
-    return await fs.promises.stat(file);
+    // A symlink can point elsewhere during the read and back again before validation.
+    return await fs.promises.lstat(file);
   } catch {
     // Defer to the ordinary read for the original error and its position in the input.
     return undefined;

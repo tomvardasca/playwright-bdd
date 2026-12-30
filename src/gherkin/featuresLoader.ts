@@ -5,19 +5,20 @@
  * See: https://github.com/cucumber/cucumber-js/blob/main/src/api/gherkin.ts
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { generateMessages } from '@cucumber/gherkin';
 import { Query as GherkinQuery } from '@cucumber/gherkin-utils';
 import { ParseError, Pickle, IdGenerator, SourceMediaType } from '@cucumber/messages';
-import { resolveFiles } from '../utils/paths';
+import { Glob, resolveFiles } from '../utils/paths';
 import { toArray } from '../utils';
 import { GherkinDocumentWithPickles, PickleWithLocation } from './types';
 import { TagsFromPathInjector } from './TagsFromPathInjector';
 import { readFeatures } from './readFeatures';
 import { AutofillMap } from '../utils/AutofillMap';
 
-export function resolveFeatureFiles(cwd: string, patterns: string | string[]) {
-  return resolveFiles(cwd, toArray(patterns), 'feature');
+export function resolveFeatureFiles(cwd: string, patterns: string | string[], glob?: Glob) {
+  return resolveFiles(cwd, toArray(patterns), { extension: 'feature', glob });
 }
 
 type LoadFeaturesOptions = {
@@ -27,6 +28,8 @@ type LoadFeaturesOptions = {
   // If relativeTo is provided, uri in gherkin documents will be relative to it.
   // See: https://github.com/cucumber/gherkin-streams/blob/main/src/SourceMessageStream.ts#L31
   relativeTo?: string;
+  // Only generation can read ahead after discovery and imports have finished.
+  readAhead?: boolean;
 };
 
 const newId = IdGenerator.uuid();
@@ -40,10 +43,15 @@ export class FeaturesLoader {
     this.gherkinQuery = new GherkinQuery();
     this.parseErrors = [];
 
-    const toUri = (file: string) =>
-      options.relativeTo ? path.relative(options.relativeTo, file) : file;
-    for await (const { uri, source } of readFeatures(absFeatureFiles, toUri)) {
-      this.parseFeature(uri, source, options);
+    if (options.readAhead) {
+      const toUri = (file: string) => getFeatureUri(file, options);
+      for await (const { uri, source } of readFeatures(absFeatureFiles, toUri)) {
+        this.parseFeature(uri, source, options);
+      }
+    } else {
+      for (const file of absFeatureFiles) {
+        await this.loadFeature(file, options);
+      }
     }
   }
 
@@ -70,6 +78,12 @@ export class FeaturesLoader {
       );
       return this.tagsFromPathInjector.inject({ ...gherkinDocument, pickles });
     });
+  }
+
+  private async loadFeature(featureFile: string, options: LoadFeaturesOptions) {
+    const uri = getFeatureUri(featureFile, options);
+    const source = await fs.promises.readFile(featureFile, 'utf8');
+    this.parseFeature(uri, source, options);
   }
 
   private parseFeature(uri: string, gherkinSource: string, options: LoadFeaturesOptions) {
@@ -107,4 +121,8 @@ function makeGherkinOptions(options: LoadFeaturesOptions) {
     includePickles: true,
     newId,
   };
+}
+
+function getFeatureUri(featureFile: string, options: LoadFeaturesOptions) {
+  return options.relativeTo ? path.relative(options.relativeTo, featureFile) : featureFile;
 }

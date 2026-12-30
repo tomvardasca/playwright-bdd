@@ -38,14 +38,20 @@ export function findNearestExistingPath(candidate: string) {
   return currentPath;
 }
 
+export type Glob = (patterns: string[], options: tg.GlobOptions) => Promise<string[]>;
+
 /**
  * Resolves patterns to list of files.
  * Extension can be a list: {js,ts}
  * See: https://github.com/cucumber/cucumber-js/blob/main/src/paths/paths.ts
  */
-export async function resolveFiles(cwd: string, patterns: string[], extension: string) {
+export async function resolveFiles(
+  cwd: string,
+  patterns: string[],
+  { extension, glob = tg.glob }: { extension: string; glob?: Glob },
+) {
   const finalPatterns = patterns.map((pattern) => finalizePattern(pattern, extension));
-  const files = await tg.glob(finalPatterns, {
+  const files = await glob(finalPatterns, {
     cwd,
     absolute: true,
     dot: true,

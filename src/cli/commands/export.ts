@@ -51,13 +51,12 @@ async function showStepsForConfigs(configs: BDDConfig[]) {
 
 async function showUnusedStepsForConfigs(configs: BDDConfig[]) {
   const steps = new Set<StepDefinition>();
-  // Projects share the step registry. Finish discovery for all of them before reading features.
-  const generators = configs.map((config) => new TestFilesGenerator(config));
-  for (const generator of generators) await generator.extractSteps();
-  for (const generator of generators) {
-    const stepDefinitions = await generator.extractUnusedSteps();
+  const tasks = configs.map(async (config) => {
+    const stepDefinitions = await new TestFilesGenerator(config).extractUnusedSteps();
     stepDefinitions.forEach((step) => steps.add(step));
-  }
+  });
+
+  await Promise.all(tasks);
 
   logger.log(`Unused steps (${steps.size}):`);
   logger.log(formatUnusedStepsTable(steps));

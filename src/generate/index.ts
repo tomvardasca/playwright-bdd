@@ -4,12 +4,13 @@
 import fs from 'node:fs';
 import tg from 'tinyglobby';
 import { TestFile } from './file';
+import { globInputs } from './globInputs';
 import { FeaturesLoader, resolveFeatureFiles } from '../gherkin/featuresLoader';
 import { Snippets } from '../snippets';
 import { parse as parseTagsExpression } from '@cucumber/tag-expressions';
 import { exit } from '../utils/exit';
 import { loadSteps, loadStepsFromFile, resolveStepFiles } from '../steps/loader';
-import { relativeToCwd } from '../utils/paths';
+import { Glob, relativeToCwd } from '../utils/paths';
 import { BDDConfig } from '../config/types';
 import { stepDefinitions } from '../steps/stepRegistry';
 import { saveFileSync } from '../utils';
@@ -19,7 +20,6 @@ import { TestFilesGeneratorLogger } from './logger';
 
 export class TestFilesGenerator {
   private featuresLoader = new FeaturesLoader();
-  private stepsLoaded = false;
   private files: TestFile[] = [];
   private tagsExpression?: ReturnType<typeof parseTagsExpression>;
   private logger: TestFilesGeneratorLogger;
@@ -30,7 +30,13 @@ export class TestFilesGenerator {
   }
 
   async generate() {
-    await this.loadAndBuildFiles();
+    // Discover inputs before step modules can retain descriptors, then finish
+    // importing steps before feature reads can compete with registration.
+    const { configDir, features } = this.config;
+    const inputs = await resolveFeatureFiles(configDir, features, globInputs);
+    await this.loadSteps(globInputs);
+    await this.loadFeatures(inputs);
+    this.buildFiles();
     this.checkStepDefinitionArityErrors();
     this.checkMissingSteps();
     await this.clearOutputDir();
@@ -44,7 +50,8 @@ export class TestFilesGenerator {
 
   // todo: combine with extractSteps
   async extractUnusedSteps() {
-    await this.loadAndBuildFiles();
+    await Promise.all([this.loadFeatures(), this.loadSteps()]);
+    this.buildFiles();
     const allUsedDefinitions = this.files.reduce((acc, file) => {
       file.getUsedDefinitions().forEach((definition) => acc.add(definition));
       return acc;
@@ -54,34 +61,26 @@ export class TestFilesGenerator {
     });
   }
 
-  private async loadAndBuildFiles() {
-    // The glob walker can silently skip a step or hook directory if feature reads
-    // exhaust the available file descriptors during discovery.
-    await this.loadSteps();
-    await this.loadFeatures();
-    this.buildFiles();
-  }
-
-  private async loadFeatures() {
+  private async loadFeatures(inputs?: Awaited<ReturnType<typeof resolveFeatureFiles>>) {
     const { configDir, features, language } = this.config;
-    const { files, finalPatterns } = await resolveFeatureFiles(configDir, features);
+    const { files, finalPatterns } = inputs ?? (await resolveFeatureFiles(configDir, features));
     this.logger.logLoadingFeatures(files, finalPatterns);
     await this.featuresLoader.load(files, {
       relativeTo: configDir,
       defaultDialect: language,
+      // Export discovers and imports steps concurrently in a shared registry.
+      readAhead: inputs !== undefined,
     });
     this.handleFeatureParseErrors();
   }
 
-  private async loadSteps() {
-    if (this.stepsLoaded) return;
+  private async loadSteps(glob?: Glob) {
     const { configDir, steps } = this.config;
-    const { files, finalPatterns } = await resolveStepFiles(configDir, steps);
+    const { files, finalPatterns } = await resolveStepFiles(configDir, steps, glob);
     this.logger.logLoadingSteps(files, finalPatterns);
     await loadSteps(files);
     this.logger.logLoadedSteps(files, stepDefinitions);
     await this.handleImportTestFrom();
-    this.stepsLoaded = true;
   }
 
   private buildFiles() {
