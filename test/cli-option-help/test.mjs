@@ -3,8 +3,11 @@ import { test, expect, execPlaywrightTest, TestDir, BDDGEN_CMD } from '../_helpe
 
 const testDir = new TestDir(import.meta);
 
-test(`${testDir.name} (global)`, () => {
-  const stdout = execPlaywrightTest(testDir.name, `${BDDGEN_CMD} -h`);
+test(`${testDir.name} (global help without loading Playwright Test or Gherkin)`, () => {
+  const stdout = execPlaywrightTest(testDir.name, {
+    cmd: `${BDDGEN_CMD} -h`,
+    env: { NODE_OPTIONS: '--require ./check-dependencies.cjs' },
+  });
 
   const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
   expect(stdout).toContain(version);

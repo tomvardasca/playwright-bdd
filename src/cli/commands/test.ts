@@ -2,7 +2,6 @@ import { Worker } from 'node:worker_threads';
 import { once } from 'node:events';
 import path from 'node:path';
 import { Command } from 'commander';
-import { TestFilesGenerator } from '../../generate';
 import { loadConfig as loadPlaywrightConfig } from '../../playwright/loadConfig';
 import { getEnvConfigs } from '../../config/env';
 import { ConfigOption } from '../options';
@@ -29,6 +28,8 @@ type TestCommandOptions = ConfigOption & {
   watch?: boolean;
 };
 
+type GenerateFiles = (config: BDDConfig) => Promise<void>;
+
 export const testCommand = new Command('test')
   .description('Generate Playwright test files from Gherkin documents')
   .configureHelp({ showGlobalOptions: true })
@@ -45,6 +46,7 @@ export const testCommand = new Command('test')
       return;
     }
 
+    const TestFilesGenerator = loadTestFilesGenerator();
     setBddGenPhase();
     const { resolvedConfigFile } = await loadPlaywrightConfig(opts.config);
     const configs = readConfigsFromEnv();
@@ -54,10 +56,19 @@ export const testCommand = new Command('test')
     }
     const isVerbose = hasVerboseFlag(configs);
 
-    await generateFilesWithOptionalLock(configs);
+    await generateFilesWithOptionalLock(configs, (config) =>
+      new TestFilesGenerator(config).generate(),
+    );
 
     if (isVerbose && !isWatchModeChild()) printDone();
   });
+
+export function loadTestFilesGenerator() {
+  // Keep Playwright Test and Gherkin out of command registration. Load them before the
+  // project config to preserve the import order and avoid extra loader work on Node 20.
+  const { TestFilesGenerator } = require('../../generate') as typeof import('../../generate');
+  return TestFilesGenerator;
+}
 
 function readConfigsFromEnv() {
   const configs: BDDConfig[] = Object.values(getEnvConfigs());
@@ -79,13 +90,13 @@ export function assertConfigsCount(configs: unknown[]) {
   }
 }
 
-async function generateFilesWithOptionalLock(configs: BDDConfig[]) {
+async function generateFilesWithOptionalLock(configs: BDDConfig[], generate: GenerateFiles) {
   const [configsWithLockFileEnabled, configsWithLockFileDisabled] =
     splitConfigsByLockfileEnabled(configs);
 
   if (configsWithLockFileDisabled.length > 0) {
     if (isWatchModeChild()) await waitForStartGenerationMessage();
-    await generateFilesForConfigs(configsWithLockFileDisabled, true);
+    await generateFilesForConfigs(configsWithLockFileDisabled, generate);
   }
 
   if (configsWithLockFileEnabled.length === 0) return;
@@ -99,7 +110,7 @@ async function generateFilesWithOptionalLock(configs: BDDConfig[]) {
       }
       await generateFilesForConfigs(
         configsWithLockFileEnabled,
-        configsWithLockFileDisabled.length === 0,
+        configsWithLockFileDisabled.length === 0 ? generate : undefined,
       );
     },
   );
@@ -115,17 +126,14 @@ function splitConfigsByLockfileEnabled(configs: BDDConfig[]) {
   return [configsWithLockFileEnabled, configsWithLockFileDisabled] as const;
 }
 
-async function generateFilesForConfigs(configs: BDDConfig[], runFirstConfigInMainThread: boolean) {
+async function generateFilesForConfigs(configs: BDDConfig[], generateFirst?: GenerateFiles) {
   // Run one config in the main thread. Every other config needs a fresh require cache,
   // including when lock-enabled and lock-disabled configs are generated separately.
   // See: https://github.com/vitalets/playwright-bdd/issues/32
   const firstConfig = configs[0];
   if (!firstConfig) return;
-  const restConfigs = configs.slice(1);
-  if (runFirstConfigInMainThread) {
-    await new TestFilesGenerator(firstConfig).generate();
-  }
-  const configsForWorkers = runFirstConfigInMainThread ? restConfigs : configs;
+  if (generateFirst) await generateFirst(firstConfig);
+  const configsForWorkers = generateFirst ? configs.slice(1) : configs;
   if (configsForWorkers.length > 0) {
     // bddgen uses Playwright's requireOrImport() to load TS/JS step files. This helper transforms
     // modules through Playwright's shared disk cache. Here, we generate configs sequentially (concurrency=1)
