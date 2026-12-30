@@ -6,6 +6,7 @@ import { formatDuplicateStepsMessage, StepFinder } from '../../steps/finder';
 import { Formatter } from '../formatter';
 import { getKeywordEng, KeywordsMap } from '../i18n';
 import { getStepTextWithKeyword } from '../../gherkin/helpers';
+import { findStepByAstNodeIds } from '../../gherkin/findStepByAstNodeIds';
 import { stringifyLocation } from '../../utils';
 import { exit } from '../../utils/exit';
 import { MatchedStepDefinition } from '../../steps/matchedStepDefinition';
@@ -174,7 +175,7 @@ export class TestGen {
   }
 
   private findScenarioStep(pickleStep: PickleStep) {
-    return this.scenarioSteps.find(({ id }) => pickleStep.astNodeIds.includes(id));
+    return findStepByAstNodeIds(this.scenarioSteps, pickleStep.astNodeIds);
   }
 
   private hasMissingDefinitions() {

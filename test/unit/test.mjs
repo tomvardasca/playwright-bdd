@@ -23,6 +23,36 @@ test(`${testDir.name} (finalizePattern)`, async () => {
   }
 });
 
+test(`${testDir.name} (resolves step IDs in source order and ignores unknown IDs)`, async () => {
+  const { findStepByAstNodeIds } = await import('../../dist/gherkin/findStepByAstNodeIds.js');
+
+  for (const length of [3, 64]) {
+    const steps = Array.from({ length }, (_, i) => ({ id: String(i), text: 'a step' }));
+    steps.push({ ...steps[0] });
+
+    expect(findStepByAstNodeIds(steps, ['2', '0'])).toBe(steps[0]);
+    expect(findStepByAstNodeIds(steps, ['row', '1'])).toBe(steps[1]);
+    expect(findStepByAstNodeIds(steps, ['row'])).toBeUndefined();
+    expect(findStepByAstNodeIds(steps, [])).toBeUndefined();
+  }
+});
+
+test(`${testDir.name} (reuses source step lookups across Examples rows)`, async () => {
+  const { findStepByAstNodeIds } = await import('../../dist/gherkin/findStepByAstNodeIds.js');
+  let reads = 0;
+  const steps = Array.from({ length: 128 }, (_, i) => ({
+    get id() {
+      reads++;
+      return String(i);
+    },
+  }));
+
+  expect(findStepByAstNodeIds(steps, ['126', 'row-1'])).toBe(steps[126]);
+  reads = 0;
+  expect(findStepByAstNodeIds(steps, ['127', 'row-2'])).toBe(steps[127]);
+  expect(reads).toBeLessThan(steps.length);
+});
+
 test(`${testDir.name} (extractTagsFromPath)`, async () => {
   const modulePath = path.resolve('dist/steps/tags.js');
   const { extractTagsFromPath } = await import(pathToFileURL(modulePath));
