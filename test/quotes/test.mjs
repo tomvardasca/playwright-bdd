@@ -1,4 +1,4 @@
-import { test, TestDir, execPlaywrightTest } from '../_helpers/index.mjs';
+import { test, TestDir, expect, execPlaywrightTest } from '../_helpers/index.mjs';
 
 const testDir = new TestDir(import.meta);
 
@@ -26,6 +26,12 @@ test(`${testDir.name}: stores each distinct large table once and passes fresh va
 test(`${testDir.name}: a fixture can have the same name as the table helper`, () => {
   const spec = runTableFeature('helper-fixture');
   testDir.expectFileNotContain(spec, 'bddDataTable(');
+});
+
+test(`${testDir.name}: an escaped fixture identifier can shadow the table helper`, async () => {
+  const { hasDataTableHelperFixture } = await import('../../dist/generate/dataTableArgs.js');
+  const steps = [{ fixtureNames: [String.raw`bddDataTabl\u0065`] }];
+  expect(hasDataTableHelperFixture(steps)).toBe(true);
 });
 
 function runTableFeature(name) {

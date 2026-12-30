@@ -40,5 +40,8 @@ export class DataTableArgs {
 
 // All step fixtures in a test or background are in scope at every step call.
 export function hasDataTableHelperFixture(steps: StepData[]) {
-  return steps.some(({ fixtureNames }) => fixtureNames.includes(helperName));
+  // Fixture parsing preserves Unicode escapes, but JavaScript resolves them in bindings.
+  return steps.some(({ fixtureNames }) =>
+    fixtureNames.some((name) => name === helperName || name.includes('\\u')),
+  );
 }
