@@ -72,7 +72,7 @@ export function getGherkinExampleRuleMap(
 
 export function getGherkinScenarioLocationMap(
   feature: messages.Feature,
-  scenarioMap: Record<string, messages.Scenario>,
+  scenarios: ReadonlySet<messages.Scenario>,
 ): Record<string, messages.Location> {
   const locationMap: Record<string, messages.Location> = {};
   const addLocation = (node: messages.Scenario | messages.TableRow | messages.Tag) => {
@@ -81,10 +81,10 @@ export function getGherkinScenarioLocationMap(
 
   // The JSON reporter has historically omitted line numbers for Rule tags.
   feature.tags.forEach(addLocation);
-  for (const scenario of Object.values(scenarioMap)) {
+  for (const scenario of scenarios) {
     addLocation(scenario);
     scenario.tags.forEach(addLocation);
-    for (const examples of scenario.examples) {
+    for (const examples of scenario.examples ?? []) {
       examples.tags.forEach(addLocation);
       examples.tableBody.forEach(addLocation);
     }

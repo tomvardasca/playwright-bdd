@@ -1,6 +1,7 @@
 import {
   test,
   TestDir,
+  DEFAULT_CMD,
   execPlaywrightTest,
   execPlaywrightTestWithError,
   expect,
@@ -40,6 +41,18 @@ test(`${testDir.name}: reports the source line of each repeated Examples tag`, (
       name: 'Scenario 2',
       tags: [...inherited, { name: '@shared', line: 17 }, { name: '@second', line: 18 }, pathTag],
     },
+  ]);
+});
+
+test(`${testDir.name}: reports only selected scenarios when an outline is filtered out`, () => {
+  execPlaywrightTest(testDir.name, {
+    env: { FEATURES: 'features/sample.feature' },
+    cmd: `${DEFAULT_CMD} --grep "scenario with rule"`,
+  });
+
+  const [feature] = getJsonFromFile(testDir.getAbsPath('actual-reports/json-report.json'));
+  expect(feature.elements.map(({ name, line }) => ({ name, line }))).toEqual([
+    { name: 'scenario with rule', line: 25 },
   ]);
 });
 

@@ -195,7 +195,11 @@ export default class JsonReporter extends BaseReporter {
       const gherkinStepMap = getGherkinStepMap(gherkinDocument);
       const gherkinScenarioMap = getGherkinScenarioMap(gherkinDocument);
       const gherkinExampleRuleMap = getGherkinExampleRuleMap(gherkinDocument);
-      const gherkinScenarioLocationMap = getGherkinScenarioLocationMap(feature, gherkinScenarioMap);
+      // A filtered run may select just one row in a file with many other large outlines.
+      const scenarios = new Set(
+        group.map(({ pickle }) => gherkinScenarioMap[pickle.astNodeIds[0]]),
+      );
+      const gherkinScenarioLocationMap = getGherkinScenarioLocationMap(feature, scenarios);
       const elements = group.map((testCaseAttempt: ITestCaseAttempt) => {
         const { pickle } = testCaseAttempt;
         const pickleStepMap = getPickleStepMap(pickle);
