@@ -189,6 +189,7 @@ export class TestFile {
       '',
       ...bddDataRenderer.renderVariable(),
       '',
+      ...this.formatter.dataTableArgs.render(),
       ...this.renderContentHash(),
       ...this.renderSourceMapUrl(),
     ];
