@@ -52,6 +52,8 @@ export class BddDataExtractor {
 
   private extractBddTestData(line: string) {
     line = line.trim().replace(/,$/, '');
-    return JSON.parse(line) as BddTestData;
+    // Large specs store each row as a JSON string. Older and smaller specs use object literals.
+    const row = JSON.parse(line);
+    return (typeof row === 'string' ? JSON.parse(row) : row) as BddTestData;
   }
 }

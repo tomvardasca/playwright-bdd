@@ -7,7 +7,13 @@
  * as part of that specific attempt.
  */
 import { expect } from '@playwright/test';
-import { test, TestDir, execPlaywrightTest, playwrightVersion } from '../_helpers/index.mjs';
+import {
+  DEFAULT_CMD,
+  test,
+  TestDir,
+  execPlaywrightTest,
+  playwrightVersion,
+} from '../_helpers/index.mjs';
 import { getMessagesFromFile } from '../_helpers/reports/messages.mjs';
 import { formatMessagesReport } from '../_helpers/reports/messages-formatter.mjs';
 
@@ -20,13 +26,37 @@ const testDir = new TestDir(import.meta);
 test(testDir.name, () => {
   testDir.clearDir('actual-reports');
 
-  execPlaywrightTest(testDir.name);
+  execPlaywrightTest(testDir.name, { env: { FEATURES: 'features/retry-with-hooks.feature' } });
 
+  testDir.expectFileContains(
+    '.features-gen/features/retry-with-hooks.feature.spec.js',
+    ']; // bdd-data-end',
+  );
   assertReport();
 });
 
+test(`${testDir.name}: preserves escaped arguments in a retried, source-mapped Example`, () => {
+  testDir.clearDir('actual-reports');
+  const feature = 'features/large-metadata.feature';
+  // Ten steps per Example put this file at the threshold for storing rows as JSON strings.
+  execPlaywrightTest(testDir.name, {
+    cmd: `${DEFAULT_CMD} ${feature}:26`,
+    env: { FEATURES: feature, SOURCE_MAPS: 'true' },
+  });
+
+  const value = '" \' ` ${literal} \\path\nnext line';
+  testDir.expectFileContains(`.features-gen/${feature}.spec.js`, 'JSON.parse(');
+  const messages = readMessages();
+  expect(formatMessagesReport(messages)).toContain(
+    `Scenario: Scenario 10 [attempt 1]\n  PASS setup all\n  PASS a step with ${value}`,
+  );
+  const { testCase } = messages.find((message) => message.testCase);
+  const step = testCase.testSteps.find((step) => step.pickleStepId);
+  expect(step.stepMatchArgumentsLists[0].stepMatchArguments[0].group.value).toBe(value);
+});
+
 function assertReport() {
-  const messages = getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
+  const messages = readMessages();
 
   expect(formatMessagesReport(messages)).toEqual(
     [
@@ -45,4 +75,8 @@ function assertReport() {
       .filter(Boolean)
       .join('\n'),
   );
+}
+
+function readMessages() {
+  return getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
 }

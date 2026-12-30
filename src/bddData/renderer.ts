@@ -7,6 +7,10 @@ import { FeatureToTestMapper } from '../generate/featureToTestMapper';
 import { TestGen } from '../generate/test';
 import { BddTestData } from './types';
 
+// Keep small specs readable. For large specs, parsing one string per test at load time
+// saves Playwright from transforming a nested object literal for every step and argument.
+const minStepsForJsonStrings = 100;
+
 export class BddDataRenderer {
   static varName = 'bddFileData';
 
@@ -22,14 +26,16 @@ export class BddDataRenderer {
   }
 
   renderVariable() {
+    const stepCount = this.tests.reduce((sum, test) => sum + test.stepsData.size, 0);
+    const asStrings = stepCount >= minStepsForJsonStrings;
     const lines = this.tests.map((test) => {
-      const data = this.getBddTestData(test);
-      return `${JSON.stringify(data)},`;
+      const json = JSON.stringify(this.getBddTestData(test));
+      return `${asStrings ? JSON.stringify(json) : json},`;
     });
     return [
       `const ${BddDataRenderer.varName} = [ // bdd-data-start`, // prettier-ignore
       ...lines.map(indent),
-      ']; // bdd-data-end',
+      asStrings ? '].map((json) => JSON.parse(json)); // bdd-data-end' : ']; // bdd-data-end',
     ];
   }
 
