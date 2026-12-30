@@ -72,25 +72,72 @@ test(`${testDir.name} (disabled)`, () => {
   testDir.expectFileContains(generatedFile, `// Source hash: ${sourceHash}`);
 });
 
+test(`${testDir.name} (maps repeated steps in both backgrounds and each example)`, () => {
+  const file = testDir.getAbsPath('features/step-locations.feature');
+  const example = [
+    [file, 4, 5],
+    [file, 9, 7],
+    [file, 12, 7],
+    [file, 13, 7],
+  ];
+  expect(runRepeatedSteps({ sourceMaps: true })).toEqual([...example, ...example]);
+});
+
+test(`${testDir.name} (reports each generated call when source maps are disabled)`, () => {
+  const file = testDir.getAbsPath('.features-gen/step-locations.feature.spec.js');
+  const backgrounds = [
+    [file, 7, 11],
+    [file, 13, 13],
+  ];
+  expect(runRepeatedSteps({ sourceMaps: false })).toEqual([
+    ...backgrounds,
+    [file, 19, 15],
+    [file, 20, 15],
+    ...backgrounds,
+    [file, 24, 15],
+    [file, 25, 15],
+  ]);
+});
+
+function runRepeatedSteps({ sourceMaps }) {
+  testDir.clearDir('.features-gen');
+  testDir.clearDir('actual-reports');
+  execPlaywrightTest(testDir.name, {
+    env: { FEATURES: 'features/step-locations.feature', SOURCE_MAPS: String(sourceMaps) },
+  });
+  return readReporterSteps().map(({ location }) => [location.file, location.line, location.column]);
+}
+
 function checkReporterStepLocations(expectedLocations) {
   const projectDir = testDir.getAbsPath('.');
   const actualLocations = Object.fromEntries(
-    testDir
-      .getAllFiles('actual-reports/raw-json')
-      .flatMap(
-        (file) => JSON.parse(testDir.getFileContents(`actual-reports/raw-json/${file}`)).steps,
-      )
-      .filter((step) => step.category === 'test.step')
-      .map((step) => [
-        step.title,
-        {
-          ...step.location,
-          file: path.relative(projectDir, step.location.file),
-        },
-      ]),
+    readReporterSteps().map((step) => [
+      step.title,
+      {
+        ...step.location,
+        file: path.relative(projectDir, step.location.file),
+      },
+    ]),
   );
 
   expect(actualLocations).toEqual(expectedLocations);
+}
+
+function readReporterSteps() {
+  return testDir
+    .getAllFiles('actual-reports/raw-json')
+    .sort()
+    .flatMap((file) => {
+      const { steps } = JSON.parse(testDir.getFileContents(`actual-reports/raw-json/${file}`));
+      return collectTestSteps(steps);
+    });
+}
+
+function collectTestSteps(steps = []) {
+  // Background steps are nested inside Playwright's before hooks.
+  return steps.flatMap((step) =>
+    step.category === 'test.step' ? [step] : collectTestSteps(step.steps),
+  );
 }
 
 function readInlineSourceMap() {
