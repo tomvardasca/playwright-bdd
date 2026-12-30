@@ -5,10 +5,10 @@ import { PickleStepType } from '@cucumber/messages';
 import { relativeToCwd } from '../utils/paths';
 import { stepDefinitions } from './stepRegistry';
 import { BDDConfig } from '../config/types';
-import { matchDefinitions, StepMatchInput } from './stepDefinition';
+import { StepMatchInput } from './stepDefinition';
 import { MatchedStepDefinition } from './matchedStepDefinition';
 import { matchWithStepIndex } from './stepIndex';
-import { getStepCandidates } from './stepPrefixes';
+import { matchWithStepPrefixes } from './stepPrefixes';
 import { matchFromCache, updateCache } from './cache';
 
 export class StepFinder {
@@ -34,7 +34,7 @@ export class StepFinder {
 
     const matchedDefinitions = this.config.useStepIndex
       ? matchWithStepIndex(stepDefinitions, step)
-      : matchDefinitions(getStepCandidates(step.text), step);
+      : matchWithStepPrefixes(stepDefinitions, step);
 
     updateCache(step, matchedDefinitions);
 
