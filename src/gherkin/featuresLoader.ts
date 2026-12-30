@@ -40,8 +40,10 @@ export class FeaturesLoader {
     this.gherkinQuery = new GherkinQuery();
     this.parseErrors = [];
 
-    for await (const { file, source } of readFeatures(absFeatureFiles)) {
-      this.parseFeature(file, source, options);
+    const toUri = (file: string) =>
+      options.relativeTo ? path.relative(options.relativeTo, file) : file;
+    for await (const { uri, source } of readFeatures(absFeatureFiles, toUri)) {
+      this.parseFeature(uri, source, options);
     }
   }
 
@@ -70,8 +72,7 @@ export class FeaturesLoader {
     });
   }
 
-  private parseFeature(featureFile: string, gherkinSource: string, options: LoadFeaturesOptions) {
-    const uri = getFeatureUri(featureFile, options);
+  private parseFeature(uri: string, gherkinSource: string, options: LoadFeaturesOptions) {
     const gherkinOptions = makeGherkinOptions(options);
 
     const envelopes = generateMessages(
@@ -106,8 +107,4 @@ function makeGherkinOptions(options: LoadFeaturesOptions) {
     includePickles: true,
     newId,
   };
-}
-
-function getFeatureUri(featureFile: string, options: LoadFeaturesOptions) {
-  return options.relativeTo ? path.relative(options.relativeTo, featureFile) : featureFile;
 }

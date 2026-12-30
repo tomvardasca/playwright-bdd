@@ -1,37 +1,81 @@
 import fs from 'node:fs';
 
-// Bound open files and buffered sources, but always parse in input order.
-export async function* readFeatures(files: string[]) {
-  const pending = [];
-  let next = 0;
-  let limit = 8;
-  for (const file of files) {
-    while (pending.length < limit && next < files.length) {
-      pending.push(readFeature(files[next++]));
-    }
+// In addition to the current file, buffer at most seven small regular files.
+const MAX_AHEAD = 7;
+const MAX_SOURCE_BYTES = 1024 * 1024;
 
-    const result = await pending.shift()!;
-    if ('error' in result) {
-      limit = 1;
-      yield { file, source: await retryRead(file, result.error, pending) };
-    } else {
-      yield { file, source: result.source };
+export async function* readFeatures(files: string[], toUri: (file: string) => string) {
+  const pending: ReturnType<typeof readAhead>[] = [];
+  const controller = new AbortController();
+  let next = 1;
+  try {
+    for (const file of files) {
+      const uri = toUri(file);
+      const current = readCurrent(file, pending.shift());
+      fillWindow();
+      const source = await current.catch(async (error) => {
+        if (error?.code !== 'EMFILE' && error?.code !== 'ENFILE') throw error;
+        // Release speculative descriptors before retrying and continuing sequentially.
+        controller.abort();
+        await Promise.all(pending.splice(0));
+        return fs.promises.readFile(file, 'utf8');
+      });
+      yield { uri, source };
+    }
+  } finally {
+    controller.abort();
+  }
+
+  function fillWindow() {
+    while (!controller.signal.aborted && pending.length < MAX_AHEAD && next < files.length) {
+      pending.push(readAhead(files[next++], controller.signal));
     }
   }
 }
 
-async function readFeature(featureFile: string) {
+async function readCurrent(file: string, pending?: ReturnType<typeof readAhead>) {
+  const entry = pending && (await pending);
+  if (entry?.file !== file || !(await unchanged(file, entry.stats))) {
+    return fs.promises.readFile(file, 'utf8');
+  }
+  if ('error' in entry) throw entry.error;
+  return entry.source;
+}
+
+async function readAhead(file: string, signal: AbortSignal) {
+  const stats = await stat(file);
+  // A speculative open of a named pipe can block a worker even after an earlier read fails.
+  if (!stats?.isFile() || stats.size > MAX_SOURCE_BYTES || signal.aborted) return;
   try {
-    return { source: await fs.promises.readFile(featureFile, 'utf8') };
+    const source = await fs.promises.readFile(file, {
+      encoding: 'utf8',
+      // Also guard against replacement with a pipe between stat and open.
+      flag: fs.constants.O_RDONLY | fs.constants.O_NONBLOCK,
+      signal,
+    });
+    return { file, stats, source };
   } catch (error) {
     // A later read can fail before its turn or after load() has already rejected.
-    return { error };
+    return { file, stats, error };
   }
 }
 
-async function retryRead(file: string, error: NodeJS.ErrnoException, pending: Promise<unknown>[]) {
-  if (error?.code !== 'EMFILE' && error?.code !== 'ENFILE') throw error;
-  // Let the other reads close their files before retrying and continuing sequentially.
-  await Promise.all(pending);
-  return fs.promises.readFile(file, 'utf8');
+async function unchanged(file: string, before: fs.Stats) {
+  const after = await stat(file);
+  return (
+    after?.dev === before.dev &&
+    after.ino === before.ino &&
+    after.size === before.size &&
+    after.mtimeMs === before.mtimeMs &&
+    after.ctimeMs === before.ctimeMs
+  );
+}
+
+async function stat(file: string) {
+  try {
+    return await fs.promises.stat(file);
+  } catch {
+    // Defer to the ordinary read for the original error and its position in the input.
+    return undefined;
+  }
 }

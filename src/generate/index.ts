@@ -19,6 +19,7 @@ import { TestFilesGeneratorLogger } from './logger';
 
 export class TestFilesGenerator {
   private featuresLoader = new FeaturesLoader();
+  private stepsLoaded = false;
   private files: TestFile[] = [];
   private tagsExpression?: ReturnType<typeof parseTagsExpression>;
   private logger: TestFilesGeneratorLogger;
@@ -29,8 +30,7 @@ export class TestFilesGenerator {
   }
 
   async generate() {
-    await Promise.all([this.loadFeatures(), this.loadSteps()]);
-    this.buildFiles();
+    await this.loadAndBuildFiles();
     this.checkStepDefinitionArityErrors();
     this.checkMissingSteps();
     await this.clearOutputDir();
@@ -44,8 +44,7 @@ export class TestFilesGenerator {
 
   // todo: combine with extractSteps
   async extractUnusedSteps() {
-    await Promise.all([this.loadFeatures(), this.loadSteps()]);
-    this.buildFiles();
+    await this.loadAndBuildFiles();
     const allUsedDefinitions = this.files.reduce((acc, file) => {
       file.getUsedDefinitions().forEach((definition) => acc.add(definition));
       return acc;
@@ -53,6 +52,14 @@ export class TestFilesGenerator {
     return stepDefinitions.filter((stepDefinition) => {
       return !allUsedDefinitions.has(stepDefinition);
     });
+  }
+
+  private async loadAndBuildFiles() {
+    // The glob walker can silently skip a step or hook directory if feature reads
+    // exhaust the available file descriptors during discovery.
+    await this.loadSteps();
+    await this.loadFeatures();
+    this.buildFiles();
   }
 
   private async loadFeatures() {
@@ -67,12 +74,14 @@ export class TestFilesGenerator {
   }
 
   private async loadSteps() {
+    if (this.stepsLoaded) return;
     const { configDir, steps } = this.config;
     const { files, finalPatterns } = await resolveStepFiles(configDir, steps);
     this.logger.logLoadingSteps(files, finalPatterns);
     await loadSteps(files);
     this.logger.logLoadedSteps(files, stepDefinitions);
     await this.handleImportTestFrom();
+    this.stepsLoaded = true;
   }
 
   private buildFiles() {
