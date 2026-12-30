@@ -35,6 +35,12 @@ export function updateCache(step: StepMatchInput, matchedDefinitions: MatchedSte
   cache.set(cacheKey, definitions);
 }
 
+export function getBlockArgumentsKey(step: StepMatchInput) {
+  const hasDocString = step.docString !== undefined;
+  const hasDataTable = step.dataTable !== undefined;
+  return `${hasDocString}:${hasDataTable}`;
+}
+
 function invalidateCache() {
   cache.clear();
   stepRegistryLength = stepDefinitions.length;
@@ -45,7 +51,5 @@ function isRegistryChanged() {
 }
 
 function getCacheKey(step: StepMatchInput) {
-  const hasDocString = step.docString !== undefined;
-  const hasDataTable = step.dataTable !== undefined;
-  return `${hasDocString}:${hasDataTable}:${step.text}`;
+  return `${getBlockArgumentsKey(step)}:${step.text}`;
 }
