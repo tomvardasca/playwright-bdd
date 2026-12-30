@@ -52,6 +52,27 @@ test(`${testDir.name} (simple)`, () => {
   ]);
 });
 
+test(`${testDir.name} (reselects hooks after tag changes and uses the current World)`, () => {
+  const stdout = execPlaywrightTest(testDir.name, {
+    env: {
+      FEATURES: 'features/mutable-tags/mutable-tags.feature',
+      STEPS: 'features/mutable-tags/steps.ts',
+    },
+  });
+
+  expectCalls('worker 0: ', stdout, [
+    'before initial',
+    'after changed 1',
+    'before changed',
+    'after next 2',
+    'before initial',
+    'after changed 3',
+    // Same tags in the next scenario, with a fresh World.
+    'before initial',
+    'after changed 1',
+  ]);
+});
+
 test(`${testDir.name} (with bg)`, () => {
   const stdout = execPlaywrightTest(testDir.name, {
     env: { FEATURE: 'with-bg' },

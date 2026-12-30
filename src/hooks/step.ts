@@ -9,7 +9,8 @@ import { callWithTimeout } from '../utils';
 import { BddStepState } from '../runtime/bddStepState';
 import { getLocationByOffset } from '../playwright/getLocationInFile';
 import { BddAutoInjectFixtures, isBddAutoInjectFixture } from '../runtime/bddTestFixturesAuto';
-import { HookConstructorOptions, setTagsExpression } from './shared';
+import { HookConstructorOptions } from './shared';
+import { StepHookRegistry } from './stepHookRegistry';
 import { TagsExpression } from '../steps/tags';
 import { fixtureParameterNames } from '../playwright/fixtureParameterNames';
 
@@ -54,7 +55,10 @@ type StepHookDefinitionArgs<Fixtures, World> =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GeneralStepHook = StepHook<any, any>;
 
-const stepHooks: GeneralStepHook[] = [];
+const stepHooks = {
+  beforeStep: new StepHookRegistry(),
+  afterStep: new StepHookRegistry(),
+};
 
 /**
  * Returns BeforeStep() / AfterStep() functions.
@@ -68,7 +72,7 @@ export function stepHookFactory<
   type Args = StepHookDefinitionArgs<AllFixtures, World>;
 
   return (...args: Args) => {
-    addHook({
+    stepHooks[type].add({
       type,
       options: getOptionsFromArgs(args) as StepHookOptions,
       fn: getFnFromArgs(args) as StepHookFn<AllFixtures, World>,
@@ -113,6 +117,10 @@ export function getStepHooksFixtureNames(hooks: GeneralStepHook[]) {
   return [...fixtureNames].filter((name) => !isBddAutoInjectFixture(name));
 }
 
+export function getStepHooksToRun(type: StepHookType, tags: string[] = []) {
+  return stepHooks[type].select(tags);
+}
+
 async function runStepHook(hook: GeneralStepHook, world: unknown, fixtures: StepHookFixtures) {
   const hookFn = wrapHookFnWithTimeout(hook, world, fixtures);
   const stepTitle = hook.options.name;
@@ -123,12 +131,6 @@ async function runStepHook(hook: GeneralStepHook, world: unknown, fixtures: Step
   } else {
     await hookFn();
   }
-}
-
-export function getStepHooksToRun(type: StepHookType, tags: string[] = []) {
-  return stepHooks
-    .filter((hook) => hook.type === type)
-    .filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
 }
 
 /**
@@ -150,11 +152,6 @@ function getOptionsFromArgs(args: unknown[]) {
 
 function getFnFromArgs(args: unknown[]) {
   return args.length === 1 ? args[0] : args[1];
-}
-
-function addHook(hook: GeneralStepHook) {
-  setTagsExpression(hook);
-  stepHooks.push(hook);
 }
 
 function getTimeoutMessage(hook: GeneralStepHook) {
