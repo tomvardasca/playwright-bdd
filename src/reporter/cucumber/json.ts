@@ -191,10 +191,15 @@ export default class JsonReporter extends BaseReporter {
     const features = Object.keys(groupedTestCaseAttempts).map((uri) => {
       const group = groupedTestCaseAttempts[uri];
       const { gherkinDocument } = group[0];
+      const feature = gherkinDocument.feature!;
       const gherkinStepMap = getGherkinStepMap(gherkinDocument);
       const gherkinScenarioMap = getGherkinScenarioMap(gherkinDocument);
       const gherkinExampleRuleMap = getGherkinExampleRuleMap(gherkinDocument);
-      const gherkinScenarioLocationMap = getGherkinScenarioLocationMap(gherkinDocument);
+      // A filtered run may select just one row in a file with many other large outlines.
+      const scenarios = new Set(
+        group.map(({ pickle }) => gherkinScenarioMap[pickle.astNodeIds[0]]),
+      );
+      const gherkinScenarioLocationMap = getGherkinScenarioLocationMap(feature, scenarios);
       const elements = group.map((testCaseAttempt: ITestCaseAttempt) => {
         const { pickle } = testCaseAttempt;
         const pickleStepMap = getPickleStepMap(pickle);
@@ -211,7 +216,7 @@ export default class JsonReporter extends BaseReporter {
           });
         });
         return this.getScenarioData({
-          feature: gherkinDocument.feature!,
+          feature,
           gherkinScenarioLocationMap,
           gherkinExampleRuleMap,
           gherkinScenarioMap,
@@ -276,7 +281,7 @@ export default class JsonReporter extends BaseReporter {
       line: gherkinScenarioLocationMap[pickle.astNodeIds[pickle.astNodeIds.length - 1]].line,
       name: pickle.name,
       steps,
-      tags: this.getScenarioTags({ feature, pickle, gherkinScenarioMap }),
+      tags: this.getScenarioTags(pickle, gherkinScenarioLocationMap),
       type: 'scenario',
     };
   }
@@ -360,42 +365,14 @@ export default class JsonReporter extends BaseReporter {
     }));
   }
 
-  getScenarioTags({
-    feature,
-    pickle,
-    gherkinScenarioMap,
-  }: {
-    feature: messages.Feature;
-    pickle: messages.Pickle;
-    gherkinScenarioMap: Record<string, messages.Scenario>;
-  }): IJsonTag[] {
-    const scenario = gherkinScenarioMap[pickle.astNodeIds[0]];
-
-    return pickle.tags.map((tagData: messages.PickleTag): IJsonTag =>
-      this.getScenarioTag(tagData, feature, scenario),
-    );
-  }
-
-  private getScenarioTag(
-    tagData: messages.PickleTag,
-    feature: messages.Feature,
-    scenario: messages.Scenario,
-  ): IJsonTag {
-    const byAstNodeId = (tag: messages.Tag): boolean => tag.id === tagData.astNodeId;
-    const flatten = (acc: messages.Tag[], val: readonly messages.Tag[]) => acc.concat(val);
-
-    const tag =
-      feature.tags.find(byAstNodeId) ||
-      scenario.tags.find(byAstNodeId) ||
-      scenario.examples
-        .map((e) => e.tags)
-        .reduce((acc: messages.Tag[], val) => flatten(acc, val), [])
-        .find(byAstNodeId);
-
-    return {
-      name: tagData.name,
-      line: tag?.location?.line,
-    };
+  getScenarioTags(
+    pickle: messages.Pickle,
+    gherkinScenarioLocationMap: Record<string, messages.Location>,
+  ): IJsonTag[] {
+    return pickle.tags.map((tag) => ({
+      name: tag.name,
+      line: gherkinScenarioLocationMap[tag.astNodeId]?.line,
+    }));
   }
 
   private getAllowedAttachments(testStepAttachments?: messages.Attachment[]) {
