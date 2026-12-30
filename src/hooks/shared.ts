@@ -23,5 +23,7 @@ export function setTagsExpression(hook: WorkerHook | GeneralScenarioHook | Gener
   // Possibly, we should use relative to configDir
   const relFilePath = relativeToCwd(location.file);
   const tagsFromPath = extractTagsFromPath(relFilePath);
-  hook.tagsExpression = buildTagsExpression([...tagsFromPath, defaultTags, options.tags]);
+  const tagStrings = [...tagsFromPath, defaultTags, options.tags];
+  hook.tagsExpression = buildTagsExpression(tagStrings);
+  return tagStrings;
 }

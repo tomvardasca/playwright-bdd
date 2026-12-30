@@ -7,7 +7,7 @@
 import { WorkerInfo } from '@playwright/test';
 import { fixtureParameterNames } from '../playwright/fixtureParameterNames';
 import { KeyValue, PlaywrightLocation, TestTypeCommon } from '../playwright/types';
-import { callWithTimeout } from '../utils';
+import { callWithTimeout, toBoolean } from '../utils';
 import { getLocationByOffset } from '../playwright/getLocationInFile';
 import { HookConstructorOptions, setTagsExpression } from './shared';
 import { TagsExpression } from '../steps/tags';
@@ -32,6 +32,7 @@ export type WorkerHook<Fixtures = object> = {
   options: WorkerHookOptions;
   fn: WorkerHookFn<Fixtures>;
   tagsExpression?: TagsExpression;
+  literalTag?: string;
   location: PlaywrightLocation;
   customTest?: TestTypeCommon;
   defaultTags?: string;
@@ -108,10 +109,16 @@ async function runWorkerHook({ test, hook, fixtures }: WorkerHookRunInfo) {
   }
 }
 
-export function getWorkerHooksToRun(type: WorkerHookType, tags: string[]) {
-  return workerHooks
-    .filter((hook) => hook.type === type)
-    .filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
+export function getWorkerHooks(type: WorkerHookType) {
+  return workerHooks.filter((hook) => hook.type === type);
+}
+
+export function getWorkerHooksToRun(
+  type: WorkerHookType,
+  tags: string[],
+  hooks = getWorkerHooks(type),
+) {
+  return hooks.filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
 }
 
 export function getWorkerHooksFixtureNames(hooks: WorkerHook[]) {
@@ -150,7 +157,8 @@ function getFnFromArgs(args: unknown[]) {
 }
 
 function addHook(hook: WorkerHook) {
-  setTagsExpression(hook);
+  const tags = setTagsExpression(hook).filter(toBoolean);
+  if (tags.length === 1 && /^@[\w:.-]+$/.test(tags[0])) hook.literalTag = tags[0];
   workerHooks.push(hook);
 }
 
