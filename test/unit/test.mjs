@@ -19,6 +19,18 @@ test(`${testDir.name} (looks up BDD test data by feature or generated line in an
   expect(findBddTestData([], 6, false)).toBeUndefined();
 });
 
+test(`${testDir.name} (looks up metadata reordered by a step)`, async () => {
+  const { findBddTestData } = await import('../../dist/bddData/findByLine.js');
+  const data = [
+    { pickleLine: 3, pwTestLine: 6 },
+    { pickleLine: 6, pwTestLine: 10 },
+    { pickleLine: 15, pwTestLine: 14 },
+  ].reverse();
+
+  expect(findBddTestData(data, 15, true)).toBe(data[0]);
+  expect(findBddTestData(data, 6, false)).toBe(data[2]);
+});
+
 test(`${testDir.name} (finds exact pickle lines without scanning every row)`, async () => {
   const { findPickleByLine } = await import('../../dist/bddData/findByLine.js');
   let reads = 0;

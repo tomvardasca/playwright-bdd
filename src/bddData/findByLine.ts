@@ -1,8 +1,10 @@
 import { PickleWithLocation } from '../gherkin/types';
-import { BddFileData } from './types';
+import { BddFileData, BddTestData } from './types';
 
 export function findBddTestData(data: BddFileData, line: number, sourceMapped: boolean) {
-  return findByLine(data, line, (test) => (sourceMapped ? test.pickleLine : test.pwTestLine));
+  const getLine = (test: BddTestData) => (sourceMapped ? test.pickleLine : test.pwTestLine);
+  // Steps can reorder the shared $bddFileData fixture after generation.
+  return findByLine(data, line, getLine) ?? data.find((test) => getLine(test) === line);
 }
 
 export function findPickleByLine(pickles: PickleWithLocation[], line: number) {
