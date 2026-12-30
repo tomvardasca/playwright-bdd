@@ -1,13 +1,15 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig, cucumberReporter } from 'playwright-bdd';
 
+const features = process.env.FEATURES || 'features';
+
 export default defineConfig({
   projects: [
     {
       name: 'pw-style',
       testDir: defineBddConfig({
         outputDir: '.features-gen/pw-style',
-        features: 'features',
+        features,
         steps: ['shared', 'steps-pw-style/*.ts'],
         quotes: 'double',
       }),
@@ -16,7 +18,7 @@ export default defineConfig({
       name: 'cucumber-style',
       testDir: defineBddConfig({
         outputDir: '.features-gen/cucumber-style',
-        features: 'features',
+        features,
         steps: ['shared', 'steps-cucumber-style/*.ts'],
         quotes: 'double',
       }),

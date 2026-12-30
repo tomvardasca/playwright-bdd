@@ -1,4 +1,11 @@
-import { test, TestDir, expect, execPlaywrightTest, DEFAULT_CMD } from '../_helpers/index.mjs';
+import {
+  test,
+  TestDir,
+  expect,
+  execPlaywrightTest,
+  DEFAULT_CMD,
+  BDDGEN_CMD,
+} from '../_helpers/index.mjs';
 
 const testDir = new TestDir(import.meta);
 
@@ -10,6 +17,23 @@ test(`${testDir.name} (playwright-style)`, () => {
 test(`${testDir.name} (cucumber-style)`, () => {
   execPlaywrightTest(testDir.name, `${DEFAULT_CMD} --project=cucumber-style`);
   checkResults('.features-gen/cucumber-style/features');
+});
+
+test(`${testDir.name} keeps only the Feature and included Rule Backgrounds after filtering`, () => {
+  execPlaywrightTest(testDir.name, {
+    cmd: `${BDDGEN_CMD} --tags "not @excluded"`,
+    env: { FEATURES: 'features/rule.feature' },
+  });
+
+  const file = '.features-gen/pw-style/features/rule.feature.spec.js';
+  testDir.expectFileContainsCounts(file, { 'test.beforeEach(': 2 });
+  testDir.expectFileContains(file, [
+    'test.describe("rule", () => {\n\n  test.beforeEach("Background",',
+    '  });\n  \n  test.describe("Rule 1", () => {\n\n  });',
+    '  test.describe("Rule 2", () => {\n\n    test.beforeEach("Background",',
+    '    });\n    \n    test("Scenario 3",',
+    '  test.describe("Rule 3", () => {\n\n    test("Scenario 4",',
+  ]);
 });
 
 function checkResults(outDir) {

@@ -49,28 +49,30 @@ export class Formatter {
     title: string,
     {
       specialTags,
+      background,
       children,
       sourceLocation,
     }: {
       specialTags: SpecialTags;
+      background?: string[];
       children: string[];
-      sourceLocation?: Location;
+      sourceLocation: Location;
     },
   ) {
     const titleStr = this.quoted(title);
     const fn = this.withSubFunction('describe', specialTags);
-    const marker = sourceLocation
-      ? `// suite: ${sourceLocation.line},${sourceLocation.column ?? 1}`
-      : '';
-    const firstLine = `test.${fn}(${titleStr}, () => {${marker}`;
-    if (!children.length) return [`test.${fn}(${titleStr}, () => {});${marker}`, ''];
+    const marker = `// suite: ${sourceLocation.line},${sourceLocation.column ?? 1}`;
+    // A suite with a Background stays multiline even when all its scenarios are filtered out.
+    if (!children.length && !background) return [`test.${fn}(${titleStr}, () => {});${marker}`, ''];
     return [
-      firstLine, // prettier-ignore
+      `test.${fn}(${titleStr}, () => {${marker}`,
       ...this.describeConfigure(specialTags).map(indent),
       ...this.markAsFailing(specialTags).map(indent),
       // we don't render test.slow() here, b/c each call of test.slow() multiplies timeout
       // that is not now tags are assumed to work
       '',
+      // Preserve the indentation of the blank line after a Background.
+      ...(background?.map(indentIncludingEmpty) ?? []),
       ...children.map(indent),
       `});`,
       '',
@@ -250,7 +252,7 @@ export class Formatter {
 }
 
 export function indent(value: string) {
-  return value ? `${'  '}${value}` : value;
+  return value ? indentIncludingEmpty(value) : value;
 }
 
 export function extractPickleIdFromLine(line: string) {
@@ -307,4 +309,8 @@ export function renderContentHash(contentHash: string) {
 
 export function renderSourceMapUrl(url: string) {
   return `//# sourceMappingURL=${url}`;
+}
+
+function indentIncludingEmpty(value: string) {
+  return `  ${value}`;
 }

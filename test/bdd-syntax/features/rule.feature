@@ -3,6 +3,7 @@ Feature: rule
   Background:
     Given Set context prop "foo" = "bar"
 
+  @excluded
   Rule: Rule 1
 
     Background:
@@ -26,3 +27,9 @@ Feature: rule
       Then Context prop "foo" to equal "bar"
       Then Context prop "yyy" to equal "1"
       Then Context prop "xxx" to equal "undefined"
+
+  Rule: Rule 3
+
+    Scenario: Scenario 4
+      Then Context prop "foo" to equal "bar"
+      Then Context prop "yyy" to equal "undefined"
