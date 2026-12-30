@@ -34,15 +34,27 @@ Feature: scenario-outline
 
     # title-format: title format over tag, start is <start>
     @tag1
+    @another
+    # ordinary comment
     Examples:
       | start | end |
       | 4     | 8   |
 
+    # title-format: ignored above tag
     @tag2
     # title-format: title format below tag, start is <start>
     Examples:
       | start | end |
       | 5     | 10  |
+
+    # title-format: ignored above tag
+    @tag3
+    # title-format:
+    Examples: Row <_index_> with <start>
+      | start | end |
+      | 6     | 12  |
+      # ordinary comment
+      | 7     | 14  |
 
   # see: https://github.com/vitalets/playwright-bdd/issues/67
   Scenario Outline: Custom examples title via scenario name with <start> and "<end>", extra <, without <notexist>
