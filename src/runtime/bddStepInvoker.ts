@@ -42,7 +42,7 @@ export class BddStepInvoker {
 
     // Search the generated file because testInfo.file may already point to the mapped feature.
     // This call must be exactly here to have correct call stack (before async calls)
-    const location = this.getStepLocation();
+    const location = getStepLocation(this.bddContext);
 
     const stepParameters = await this.getStepParameters(matchedDefinition);
 
@@ -204,13 +204,14 @@ export class BddStepInvoker {
     }
     return bddStepData;
   }
+}
 
-  // Backgrounds and the scenario share a generated file, but each call has its own location.
-  private generatedFile?: string;
-
-  private getStepLocation() {
-    const { config, featureUri } = this.bddContext;
-    this.generatedFile ??= getSpecFileByFeatureFile(config, featureUri);
-    return getLocationInFile(this.generatedFile);
-  }
+/**
+ * Finds the current BDD step call in the generated spec file and returns its report location.
+ * Without source maps, the location points to the generated `.spec.js` file.
+ * With source maps, the stack frame is mapped back to the original `.feature` file.
+ */
+function getStepLocation({ config, featureUri }: BddContext) {
+  const generatedFile = getSpecFileByFeatureFile(config, featureUri);
+  return getLocationInFile(generatedFile);
 }
