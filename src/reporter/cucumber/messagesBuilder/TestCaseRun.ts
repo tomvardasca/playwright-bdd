@@ -104,15 +104,15 @@ export class TestCaseRun {
   }
 
   private fillExecutedBddSteps() {
-    const possiblePwSteps = this.getPossiblePwSteps();
+    const pwStepsByLine = this.getPwStepsByLine();
     return this.bddTestData.steps.map((bddStep) => {
-      return this.fillExecutedBddStep(bddStep, possiblePwSteps);
+      const line = this.sourceMapped ? bddStep.gherkinStepLine : bddStep.pwStepLine;
+      return this.fillExecutedBddStep(bddStep, pwStepsByLine.get(line));
     });
   }
 
   // eslint-disable-next-line visual/complexity
-  private fillExecutedBddStep(bddStep: BddStepData, possiblePwSteps: pw.TestStep[]) {
-    const pwStep = this.findPlaywrightStep(possiblePwSteps, bddStep);
+  private fillExecutedBddStep(bddStep: BddStepData, pwStep?: pw.TestStep) {
     if (pwStep?.error) {
       this.registerErrorStep(pwStep, pwStep.error);
     }
@@ -184,11 +184,10 @@ export class TestCaseRun {
   private buildStepRuns() {
     return this.getTestCase()
       .getSteps()
-      .reduce((messages: TestStepRunEnvelope[], testStep, stepIndex) => {
-        const { pwStep } = this.executedBddSteps[stepIndex] || {};
-        const testStepRun = new TestStepRun(this, testStep, pwStep);
-        return messages.concat(testStepRun.buildMessages());
-      }, []);
+      .flatMap((testStep, stepIndex) => {
+        const pwStep = this.executedBddSteps[stepIndex]?.pwStep;
+        return new TestStepRun(this, testStep, pwStep).buildMessages();
+      });
   }
 
   private buildTestCaseFinished() {
@@ -201,21 +200,15 @@ export class TestCaseRun {
     return { testCaseFinished };
   }
 
-  private findPlaywrightStep(possiblePwSteps: pw.TestStep[], bddStep: BddStepData) {
-    return possiblePwSteps.find((pwStep) => {
-      // todo: filter by file earlier?
-      return (
-        pwStep.location?.file === this.test.location.file &&
-        pwStep.location?.line === (this.sourceMapped ? bddStep.gherkinStepLine : bddStep.pwStepLine)
-      );
-    });
-  }
-
-  private getPossiblePwSteps() {
-    // Before we collected only top-level steps and steps from before hooks (as they are background)
-    // But it's more reliable to just collect all test.step items b/c some Playwright versions
-    // move steps to fixtures (see: https://github.com/microsoft/playwright/issues/30075)
-    // Collecting all test.step items should be ok, as later we anyway map them by location.
-    return walkSteps(this.result.steps).filter((pwStep) => pwStep.category === 'test.step');
+  private getPwStepsByLine() {
+    const byLine = new Map<number, pw.TestStep>();
+    // Playwright can nest BDD steps inside fixtures (microsoft/playwright#30075).
+    for (const pwStep of walkSteps(this.result.steps)) {
+      const { location } = pwStep;
+      if (pwStep.category !== 'test.step' || location?.file !== this.test.location.file) continue;
+      // Keep the first breadth-first match when a nested user step shares its location.
+      if (!byLine.has(location.line)) byLine.set(location.line, pwStep);
+    }
+    return byLine;
   }
 }

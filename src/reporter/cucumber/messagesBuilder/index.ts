@@ -181,10 +181,7 @@ export class MessagesBuilder {
   }
 
   private addTestCaseRuns() {
-    this.testCaseRuns.map((testCaseRun) => {
-      const messages = testCaseRun.buildMessages();
-      this.report.testCaseRuns.push(...messages);
-    });
+    this.report.testCaseRuns = this.testCaseRuns.flatMap((run) => run.buildMessages());
   }
 
   private addTestRun() {
