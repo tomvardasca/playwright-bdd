@@ -103,10 +103,7 @@ export class TestFile {
 
     // todo: use lines instead of this.lines,
     // and pass them to updateTestLocations() explicitly
-    this.lines = [
-      ...this.renderFileHeader(), // prettier-ignore
-      ...suites,
-    ];
+    this.lines = this.renderFileHeader().concat(suites);
 
     this.lines.push(...this.renderTechnicalSection());
 
@@ -213,9 +210,10 @@ export class TestFile {
       if (child.background) {
         background = new BackgroundGen(this.formatter, this.i18nKeywordsMap, child.background);
         this.activeBackgrounds.push(background);
-      } else {
-        lines.push(...this.renderChild(child));
+        continue;
       }
+      // A Rule with its expanded Background can exceed the argument limit of push(...lines).
+      for (const line of this.renderChild(child)) lines.push(line);
     }
 
     // Each suite's scenarios supply the fixtures and pickle step IDs for its Background.
