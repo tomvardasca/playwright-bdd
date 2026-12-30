@@ -5,7 +5,8 @@ const { FEATURE = '' } = process.env;
 
 const testDir = defineBddConfig({
   featuresRoot: 'features',
-  features: `features/${FEATURE}.feature`,
+  features: process.env.FEATURES || `features/${FEATURE}.feature`,
+  steps: process.env.STEPS || 'features/steps',
 });
 
 export default defineConfig({

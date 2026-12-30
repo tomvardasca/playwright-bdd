@@ -101,3 +101,41 @@ test(`${testDir.name} (step merge options: cucumber)`, async () => {
   expect(tagsExpression.evaluate(['@default'])).toBe(false);
   expect(tagsExpression.evaluate(['@local'])).toBe(false);
 });
+
+test(`${testDir.name} (step hooks reuse matches and return independent arrays)`, async (t) => {
+  const { createBdd } = await import('../../dist/index.js');
+  const { getStepHooksToRun } = await import('../../dist/hooks/step.js');
+  const { AfterStep } = createBdd(undefined, { tags: '@group' });
+  AfterStep({ name: 'first', tags: '@one or @two' }, () => {});
+  AfterStep({ name: 'second', tags: 'not @disabled' }, () => {});
+  AfterStep({ name: 'disabled', tags: '@disabled' }, () => {});
+
+  const tags = ['@group', '@one'];
+  const first = getStepHooksToRun('afterStep', tags);
+  const evaluate = t.mock.method(first[0].tagsExpression, 'evaluate');
+  first.reverse();
+  const second = getStepHooksToRun('afterStep', [...tags]);
+  expect(second.map((hook) => hook.options.name)).toEqual(['first', 'second']);
+  second.pop();
+  expect(getStepHooksToRun('afterStep', tags)).toHaveLength(2);
+  expect(evaluate.mock.callCount()).toBe(0);
+
+  tags[1] = '@disabled';
+  const updated = getStepHooksToRun('afterStep', tags);
+  expect(updated.map((hook) => hook.options.name)).toEqual(['disabled']);
+  expect(evaluate.mock.callCount()).toBe(1);
+});
+
+test(`${testDir.name} (late step hooks invalidate an empty selection)`, async () => {
+  const { createBdd } = await import('../../dist/index.js');
+  const { getStepHooksToRun } = await import('../../dist/hooks/step.js');
+  const { BeforeStep } = createBdd();
+  BeforeStep('@one', () => {});
+  BeforeStep('@two', () => {});
+
+  const tags = ['@late'];
+  expect(getStepHooksToRun('beforeStep', tags)).toEqual([]);
+  const late = () => {};
+  BeforeStep('@late', late);
+  expect(getStepHooksToRun('beforeStep', tags).map((hook) => hook.fn)).toEqual([late]);
+});
