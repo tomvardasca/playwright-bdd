@@ -36,12 +36,12 @@ export const exportCommand = new Command('export')
     }
   });
 
-async function showStepsForConfigs(configs: BDDConfig[], Generator: GeneratorClass) {
+async function showStepsForConfigs(configs: BDDConfig[], TestFilesGenerator: GeneratorClass) {
   // here we don't need workers (as in test command) because if some step files
   // are already in node cache, we collected them.
   const steps = new Set<string>();
   const tasks = configs.map(async (config) => {
-    const stepDefinitions = await new Generator(config).extractSteps();
+    const stepDefinitions = await new TestFilesGenerator(config).extractSteps();
     stepDefinitions.forEach((s) => steps.add(`* ${formatStepText(s)}`));
   });
 
@@ -51,10 +51,10 @@ async function showStepsForConfigs(configs: BDDConfig[], Generator: GeneratorCla
   steps.forEach((stepText) => logger.log(stepText));
 }
 
-async function showUnusedStepsForConfigs(configs: BDDConfig[], Generator: GeneratorClass) {
+async function showUnusedStepsForConfigs(configs: BDDConfig[], TestFilesGenerator: GeneratorClass) {
   const steps = new Set<StepDefinition>();
   const tasks = configs.map(async (config) => {
-    const stepDefinitions = await new Generator(config).extractUnusedSteps();
+    const stepDefinitions = await new TestFilesGenerator(config).extractUnusedSteps();
     stepDefinitions.forEach((step) => steps.add(step));
   });
 
