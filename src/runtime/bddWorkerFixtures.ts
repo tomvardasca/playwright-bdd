@@ -5,14 +5,8 @@
 import { BDDConfig } from '../config/types';
 import { test as base, WorkerInfo } from '@playwright/test';
 import { getConfigFromEnv } from '../config/env';
-import {
-  getWorkerHookTagNames,
-  getWorkerHooksToRun,
-  runWorkerHooks,
-  WorkerHook,
-  WorkerHookRunInfo,
-  WorkerHookType,
-} from '../hooks/worker';
+import { runWorkerHooks, WorkerHook, WorkerHookRunInfo } from '../hooks/worker';
+import { getWorkerHooksForFile } from '../hooks/workerSelection';
 import { loadSteps, resolveStepFiles } from '../steps/loader';
 import { BddFileData } from '../bddData/types';
 import { TestTypeCommon } from '../playwright/types';
@@ -98,19 +92,6 @@ export const test = base.extend<NonNullable<unknown>, BddWorkerFixtures>({
     fixtureOptions,
   ],
 });
-
-function* getWorkerHooksForFile(type: WorkerHookType, bddFileData: BddFileData) {
-  // Hooks and tags can change after generation, so deduplicate only within this lookup.
-  const hookTags = getWorkerHookTagNames(type);
-  const seen = new Set<string>();
-  for (const { skipped, tags } of bddFileData) {
-    if (skipped) continue;
-    const key = JSON.stringify(hookTags ? tags.filter((tag) => hookTags.has(tag)) : tags);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    yield* getWorkerHooksToRun(type, tags);
-  }
-}
 
 function getBddConfig(testDir: string) {
   const config = getConfigFromEnv(testDir);
