@@ -123,14 +123,32 @@ function findNearestPackageRoot(configDir: string) {
 }
 
 function minimizePaths(candidates: string[]) {
-  const paths: string[] = [];
+  const paths = new Map<string, string>();
   const sortedCandidates = removeDuplicates(candidates.map(canonicalizePath)).sort(
     (a, b) => a.length - b.length,
   );
-  sortedCandidates.forEach((candidate) => {
-    if (!paths.some((parent) => isPathInside(parent, candidate))) paths.push(candidate);
-  });
-  return paths;
+  // Parents come first, so only check the candidate and its ancestors, never unrelated siblings.
+  for (const candidate of sortedCandidates) {
+    if (!isPathCovered(paths, candidate)) paths.set(pathKey(candidate), candidate);
+  }
+  return [...paths.values()];
+}
+
+function isPathCovered(paths: Map<string, string>, candidate: string) {
+  let current = candidate;
+  while (true) {
+    const match = paths.get(pathKey(current));
+    if (match && isPathInside(match, candidate)) return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
+function pathKey(candidate: string) {
+  // Match path.relative's resolution and case folding on Windows. In particular, dirname
+  // can leave a trailing separator on device roots that resolve removes.
+  return process.platform === 'win32' ? path.resolve(candidate).toLowerCase() : candidate;
 }
 
 /**
