@@ -12,7 +12,7 @@ export class BddDataExtractor {
     private filePath: string,
     content: string,
   ) {
-    this.lines = content.split('\n');
+    this.lines = content.split(/\r\n?|\n/);
   }
 
   extract() {
@@ -52,6 +52,8 @@ export class BddDataExtractor {
 
   private extractBddTestData(line: string) {
     line = line.trim().replace(/,$/, '');
-    return JSON.parse(line) as BddTestData;
+    // Earlier generated specs may have encoded each row as a JSON string.
+    const row = JSON.parse(line);
+    return (typeof row === 'string' ? JSON.parse(row) : row) as BddTestData;
   }
 }

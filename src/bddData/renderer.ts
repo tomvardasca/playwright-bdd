@@ -7,6 +7,9 @@ import { FeatureToTestMapper } from '../generate/featureToTestMapper';
 import { TestGen } from '../generate/test';
 import { BddTestData } from './types';
 
+// Keep small specs readable and avoid transforming thousands of object literals in large specs.
+const minStepsForJsonLines = 100;
+
 export class BddDataRenderer {
   static varName = 'bddFileData';
 
@@ -22,13 +25,21 @@ export class BddDataRenderer {
   }
 
   renderVariable() {
-    const lines = this.tests.map((test) => {
-      const data = this.getBddTestData(test);
-      return `${JSON.stringify(data)},`;
-    });
+    const stepCount = this.tests.reduce((sum, test) => sum + test.stepsData.size, 0);
+    const rows = this.tests.map((test) => JSON.stringify(this.getBddTestData(test)));
+    const declaration = `const ${BddDataRenderer.varName} = `;
+    if (stepCount >= minStepsForJsonLines) {
+      // Reporters can still read one JSON object per line. At runtime skip the marker
+      // and the empty last line, and parse each row once for all fixtures and hooks.
+      return [
+        declaration + 'String.raw`// bdd-data-start',
+        ...rows.map((row) => indent(escapeTemplateCharacters(row))),
+        "`.split('\\n').slice(1, -1).map((json) => JSON.parse(json)); // bdd-data-end",
+      ];
+    }
     return [
-      `const ${BddDataRenderer.varName} = [ // bdd-data-start`, // prettier-ignore
-      ...lines.map(indent),
+      declaration + '[ // bdd-data-start',
+      ...rows.map((row) => indent(`${row},`)),
       ']; // bdd-data-end',
     ];
   }
@@ -58,4 +69,13 @@ export class BddDataRenderer {
       steps,
     };
   }
+}
+
+// Use JSON escapes so template delimiters stay literal and JS line separators stay on one line.
+function escapeTemplateCharacters(json: string) {
+  return json
+    .replaceAll('`', '\\u0060')
+    .replaceAll('${', '\\u0024{')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
 }
