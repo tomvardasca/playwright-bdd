@@ -74,11 +74,6 @@ test(`${testDir.name} (disabled)`, () => {
   testDir.expectFileContains(generatedFile, `// Source hash: ${sourceHash}`);
 });
 
-function getReportedPickleLines() {
-  const messages = getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
-  return messages.filter(({ pickle }) => pickle).map(({ pickle }) => pickle.location.line);
-}
-
 function checkReporterStepLocations(expectedLocations) {
   const projectDir = testDir.getAbsPath('.');
   const actualLocations = Object.fromEntries(
@@ -110,4 +105,9 @@ function readInlineSourceMap() {
   );
   expect(sourceMapUrl).toBe(`${prefix}${Buffer.from(sourceMapContent).toString('base64')}`);
   return { sourceMap: JSON.parse(sourceMapContent), sourceMapContent };
+}
+
+function getReportedPickleLines() {
+  const messages = getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
+  return messages.filter(({ pickle }) => pickle).map(({ pickle }) => pickle.location.line);
 }
