@@ -1,6 +1,11 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 
+const inputs = {
+  features: process.env.FEATURES || '*.feature',
+  steps: process.env.STEPS || 'steps.ts',
+};
+
 export default defineConfig({
   projects: [
     {
@@ -8,8 +13,7 @@ export default defineConfig({
       testDir: defineBddConfig({
         quotes: 'single',
         outputDir: `.features-gen/single`,
-        features: ['*.feature'],
-        steps: ['steps.ts'],
+        ...inputs,
       }),
     },
     {
@@ -17,8 +21,7 @@ export default defineConfig({
       testDir: defineBddConfig({
         quotes: 'double',
         outputDir: `.features-gen/double`,
-        features: ['*.feature'],
-        steps: ['steps.ts'],
+        ...inputs,
       }),
     },
     {
@@ -26,8 +29,7 @@ export default defineConfig({
       testDir: defineBddConfig({
         quotes: 'backtick',
         outputDir: `.features-gen/backtick`,
-        features: ['*.feature'],
-        steps: ['steps.ts'],
+        ...inputs,
       }),
     },
   ],

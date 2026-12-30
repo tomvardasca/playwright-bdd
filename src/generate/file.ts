@@ -118,7 +118,8 @@ export class TestFile {
 
     this.renderInplaceBackgrounds();
 
-    this.lines.push(...this.renderTechnicalSection());
+    // Distinct tables can produce more helper lines than a single push call can accept.
+    for (const line of this.renderTechnicalSection()) this.lines.push(line);
 
     return this;
   }
@@ -189,6 +190,7 @@ export class TestFile {
       '',
       ...bddDataRenderer.renderVariable(),
       '',
+      ...this.formatter.dataTableArgs.render(),
       ...this.renderContentHash(),
       ...this.renderSourceMapUrl(),
     ];

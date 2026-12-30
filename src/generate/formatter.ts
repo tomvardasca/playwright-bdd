@@ -12,6 +12,7 @@ import { BDDConfig } from '../config/types';
 import { ScenarioHookType } from '../hooks/scenario';
 import { WorkerHookType } from '../hooks/worker';
 import { SpecialTags } from './specialTags';
+import { DataTableArgs } from './dataTableArgs';
 import {
   AFTER_ALL_HOOKS_GROUP_NAME,
   AFTER_EACH_HOOKS_GROUP_NAME,
@@ -26,9 +27,11 @@ export type ImportTestFrom = {
 };
 
 export class Formatter {
+  readonly dataTableArgs: DataTableArgs;
   private fixtureOptions: string;
 
   constructor(private config: BDDConfig) {
+    this.dataTableArgs = new DataTableArgs(config.quotes);
     this.fixtureOptions = `{ scope: ${this.quoted('test')}, box: true }`;
   }
 
@@ -157,12 +160,17 @@ export class Formatter {
     argument: PickleStepArgument | undefined,
     fixtureNames: Set<string>,
     pickleStepIds: string[],
+    inlineTables: boolean,
   ) {
     const textArg = this.quoted(stepText);
     const fixtures = fixtureNames.size
       ? `{ ${sortFixtureNames([...fixtureNames]).join(', ')} }`
       : '';
-    const argumentArg = argument ? JSON.stringify(argument) : fixtures ? 'null' : '';
+    const argumentArg = argument
+      ? this.dataTableArgs.format(argument, inlineTables)
+      : fixtures
+        ? 'null'
+        : '';
     const args = [textArg, argumentArg, fixtures].filter((arg) => arg !== '').join(', ');
     return `await ${keywordEng}(${args}); // step: ${pickleStepIds.join(',')}`;
   }

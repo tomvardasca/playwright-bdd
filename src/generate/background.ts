@@ -7,6 +7,7 @@ import { StepData } from './test';
 import { AutofillMap } from '../utils/AutofillMap';
 import { Formatter } from './formatter';
 import { getKeywordEng, KeywordsMap } from './i18n';
+import { hasDataTableHelperFixture } from './dataTableArgs';
 
 export class BackgroundGen {
   private steps = new AutofillMap<Step, StepData[]>();
@@ -49,6 +50,7 @@ export class BackgroundGen {
 
   private render() {
     const bgFixtureNames: string[] = [];
+    const inlineTables = [...this.steps.values()].some(hasDataTableHelperFixture);
     const stepLines = this.bg.steps.map((gherkinStep) => {
       const keywordEng = getKeywordEng(this.i18nKeywordsMap, gherkinStep.keyword);
       // bg step can have several stepData - one per scenario that uses this bg
@@ -68,6 +70,7 @@ export class BackgroundGen {
         firstPickleStep.argument,
         new Set(stepFixtureNames),
         pickleStepIds,
+        inlineTables,
       );
     });
 

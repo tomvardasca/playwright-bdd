@@ -25,6 +25,7 @@ import { getStepHooksFixtureNames, getStepHooksToRun } from '../../hooks/step';
 import { ArityChecker } from './arity-checker';
 import { collectTestLocks } from './locks';
 import { DataTable } from '../../cucumber/DataTable';
+import { hasDataTableHelperFixture } from '../dataTableArgs';
 
 export type StepData = {
   pickleStep: PickleStep;
@@ -84,25 +85,25 @@ export class TestGen {
 
   render() {
     const testFixtureNames: string[] = [];
-    const stepLines = [...this.stepsData.values()]
-      .filter((stepData) => this.scenarioSteps.includes(stepData.gherkinStep))
-      .map((stepData) => {
-        const { pickleStep, gherkinStep, fixtureNames } = stepData;
-        const keywordEng = getKeywordEng(this.i18nKeywordsMap, gherkinStep.keyword);
-        testFixtureNames.push(keywordEng, ...fixtureNames);
-        return this.formatter.step(
-          keywordEng,
-          pickleStep.text,
-          pickleStep.argument,
-          new Set(fixtureNames),
-          [pickleStep.id],
-        );
-      });
+    const steps = [...this.stepsData.values()];
+    const scenarioSteps = steps.filter((step) => this.scenarioSteps.includes(step.gherkinStep));
+    const inlineTables = hasDataTableHelperFixture(scenarioSteps);
+    const stepLines = scenarioSteps.map(({ pickleStep, gherkinStep, fixtureNames }) => {
+      const keywordEng = getKeywordEng(this.i18nKeywordsMap, gherkinStep.keyword);
+      testFixtureNames.push(keywordEng, ...fixtureNames);
+      return this.formatter.step(
+        keywordEng,
+        pickleStep.text,
+        pickleStep.argument,
+        new Set(fixtureNames),
+        [pickleStep.id],
+        inlineTables,
+      );
+    });
 
     this.handleMissingDefinitions();
     // Resolve generation-time skips before validating locks on tests that will not run.
     const location = `${this.featureUri}:${stringifyLocation(this.pickle.location)}`;
-    const steps = this.stepsData.values();
     const locks = this.skipped ? [] : collectTestLocks(steps, this.tags, location);
 
     return this.formatter.test(
