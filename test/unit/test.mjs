@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, TestDir, normalize } from '../_helpers/index.mjs';
@@ -101,3 +103,74 @@ test(`${testDir.name} (step merge options: cucumber)`, async () => {
   expect(tagsExpression.evaluate(['@default'])).toBe(false);
   expect(tagsExpression.evaluate(['@local'])).toBe(false);
 });
+
+test(`${testDir.name}: keeps sibling watch files in order without pairwise scans`, async (t) => {
+  const { resolveWatchPaths } = await import('../../dist/cli/watch/paths.js');
+  const { default: pathUtils } = await import('../../dist/utils/paths.js');
+  const metadata = createWatchMetadata(t);
+  const dir = path.dirname(metadata.resolvedConfigFile);
+  // Equal-length names should retain their input order, even in reverse lexical order.
+  const files = Array.from({ length: 32 }, (_, i) => path.join(dir, `input-${99 - i}.json`));
+  for (const file of files) fs.writeFileSync(file, '{}');
+
+  const checks = t.mock.method(pathUtils, 'isPathInside');
+  const paths = resolveWatchPaths({ ...metadata, include: [...files, files[0]] });
+
+  expect(paths.roots).toEqual([...files, metadata.resolvedConfigFile]);
+  expect(paths.directFilesToWatch).toEqual([metadata.resolvedConfigFile, ...files]);
+  // Count containment checks across both passes to avoid a timing-dependent assertion.
+  expect(checks.mock.callCount()).toBeLessThanOrEqual(2 * files.length);
+});
+
+test(`${testDir.name}: keeps direct files when a missing include adds a parent root`, async (t) => {
+  const { resolveWatchPaths } = await import('../../dist/cli/watch/paths.js');
+  const metadata = createWatchMetadata(t);
+  const dir = path.join(path.dirname(metadata.resolvedConfigFile), 'data');
+  const existing = path.join(dir, 'input.json');
+  const missing = path.join(dir, 'nested', 'missing.json');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(existing, '{}');
+
+  const paths = resolveWatchPaths({ ...metadata, include: [existing, missing] });
+
+  expect(paths.roots).toEqual([dir, metadata.resolvedConfigFile]);
+  expect(paths.directFilesToWatch).toEqual([metadata.resolvedConfigFile, existing, missing]);
+});
+
+test(`${testDir.name}: merges watch exclusions only at directory boundaries`, async (t) => {
+  const { resolveWatchPaths } = await import('../../dist/cli/watch/paths.js');
+  const metadata = createWatchMetadata(t);
+  const dir = path.dirname(metadata.resolvedConfigFile);
+  const parent = path.join(dir, 'Out');
+  const differentCase = path.join(dir, 'out');
+  const sibling = path.join(dir, 'Out2');
+
+  const paths = resolveWatchPaths({
+    ...metadata,
+    outputDirs: [path.join(parent, 'nested', 'output')],
+    exclude: [sibling, parent, differentCase, parent],
+  });
+
+  expect(paths.ignoredPaths).toEqual(
+    process.platform === 'win32' ? [parent, sibling] : [parent, differentCase, sibling],
+  );
+});
+
+function createWatchMetadata(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bddgen-watch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const resolvedConfigFile = path.join(fs.realpathSync.native(dir), 'playwright.config.ts');
+  fs.writeFileSync(resolvedConfigFile, '');
+  return {
+    resolvedConfigFile,
+    packageRoot: false,
+    gitIgnore: [],
+    include: [],
+    exclude: [],
+    extensions: [],
+    featurePatterns: [],
+    stepPatterns: [],
+    importTestFromFiles: [],
+    outputDirs: [],
+  };
+}
