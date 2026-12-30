@@ -1,5 +1,6 @@
 import {
   test,
+  expect,
   TestDir,
   execPlaywrightTestWithError,
   playwrightVersion,
@@ -13,6 +14,26 @@ test(testDir.name, async () => {
   assertMessagesReport();
   assertJsonReport();
   await assertJunitReport();
+});
+
+test(`${testDir.name} keeps the first document for a repeated URI in each project`, async () => {
+  const { GherkinDocuments } =
+    await import('../../dist/reporter/cucumber/messagesBuilder/GherkinDocuments.js');
+  const documents = new GherkinDocuments();
+  const project = { projectName: 'one' };
+  const otherProject = { projectName: 'two' };
+  const feature = { uri: 'sample.feature', pickles: [] };
+
+  documents.addGherkinDocumentToProject(project, feature);
+  const first = documents.getDocumentsForProject(project).get(feature.uri);
+  documents.addGherkinDocumentToProject(project, feature);
+  documents.addGherkinDocumentToProject(otherProject, feature);
+
+  const other = documents.getDocumentsForProject(otherProject).get(feature.uri);
+  expect(first).toEqual(feature);
+  expect(documents.getDocumentsForProject(project).get(feature.uri)).toBe(first);
+  expect(other).toEqual(feature);
+  expect(other).not.toBe(first);
 });
 
 function assertMessagesReport() {

@@ -16,10 +16,15 @@ import { ProjectInfo, getFeatureUriWithProject } from './Projects';
 import { getConfigDirFromEnv, getEnvConfigs } from '../../../config/env';
 import { LANG_EN } from '../../../config/lang';
 
+type ProjectDocuments = {
+  all: GherkinDocumentWithPickles[];
+  byUri: Map<string, GherkinDocumentWithPickles>;
+};
+
 export class GherkinDocuments {
   private featuresLoader = new FeaturesLoader();
   private projectsPerFeaturePath = new AutofillMap</* uri */ string, Set<ProjectInfo>>();
-  private gherkinDocumentsPerProject = new AutofillMap<ProjectInfo, GherkinDocumentWithPickles[]>();
+  private gherkinDocumentsPerProject = new AutofillMap<ProjectInfo, ProjectDocuments>();
 
   constructor() {}
 
@@ -41,14 +46,14 @@ export class GherkinDocuments {
   getDocumentsForProject(projectInfo: ProjectInfo) {
     const docs = this.gherkinDocumentsPerProject.get(projectInfo);
     if (!docs) throw new Error(`No gherkin docs for project ${projectInfo?.projectName}`);
-    return docs;
+    return docs.byUri;
   }
 
   buildMessages() {
     const sources: ConcreteEnvelope<'source'>[] = [];
     const gherkinDocuments: ConcreteEnvelope<'gherkinDocument'>[] = [];
     this.gherkinDocumentsPerProject.forEach((docs, project) => {
-      docs.forEach((doc) => {
+      docs.all.forEach((doc) => {
         sources.push(this.buildSourceMessage(project, doc));
         gherkinDocuments.push(new GherkinDocumentMessage(project, doc).build());
       });
@@ -80,8 +85,14 @@ export class GherkinDocuments {
     gherkinDocument: GherkinDocumentWithPickles,
   ) {
     const clonedDocument = new GherkinDocumentClone(gherkinDocument).getClone();
-    const projectDocs = this.gherkinDocumentsPerProject.getOrCreate(projectInfo, () => []);
-    projectDocs.push(clonedDocument);
+    const { all, byUri } = this.gherkinDocumentsPerProject.getOrCreate(projectInfo, () => ({
+      all: [],
+      byUri: new Map(),
+    }));
+    // Emit every document in order, but resolve tests to the first document with a given URI.
+    all.push(clonedDocument);
+    const uri = clonedDocument.uri!;
+    if (!byUri.has(uri)) byUri.set(uri, clonedDocument);
   }
 
   private buildSourceMessage(projectInfo: ProjectInfo, doc: GherkinDocumentWithPickles) {
