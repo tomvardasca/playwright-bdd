@@ -15,6 +15,7 @@ import { TestCaseRun } from './TestCaseRun';
 import { Hook, HooksGroup } from './Hook';
 import { GherkinDocumentWithPickles, PickleWithLocation } from '../../../gherkin/types';
 import { ProjectInfo } from './Projects';
+import { findPickleByLine } from '../../../bddData/findByLine';
 
 type HookWithStep = {
   hook: Hook;
@@ -135,9 +136,7 @@ export class TestCase {
       throw new Error(`GherkinDocument not found for test: ${testCaseRun.test.title}`);
     }
 
-    const pickle = doc.pickles.find((pickle) => {
-      return pickle.location.line === testCaseRun.bddTestData.pickleLine;
-    });
+    const pickle = findPickleByLine(doc.pickles, testCaseRun.bddTestData.pickleLine);
 
     if (!pickle) {
       throw new Error(

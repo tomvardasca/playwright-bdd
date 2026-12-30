@@ -8,6 +8,7 @@ import {
   test,
   TestDir,
 } from '../_helpers/index.mjs';
+import { getMessagesFromFile } from '../_helpers/reports/messages.mjs';
 
 const testDir = new TestDir(import.meta);
 const featureFile = 'features/source-maps.feature';
@@ -35,6 +36,7 @@ test(testDir.name, () => {
   expect(stdout).toContain('message4');
   expect(stdout).toContain('scenario 2 message');
   expect(stdout).toContain('5 passed');
+  expect(getReportedPickleLines()).toEqual([3, 11, 12, 20, 24]);
 
   testDir.expectFileNotExist(sourceMapFile);
 
@@ -103,4 +105,9 @@ function readInlineSourceMap() {
   );
   expect(sourceMapUrl).toBe(`${prefix}${Buffer.from(sourceMapContent).toString('base64')}`);
   return { sourceMap: JSON.parse(sourceMapContent), sourceMapContent };
+}
+
+function getReportedPickleLines() {
+  const messages = getMessagesFromFile(testDir.getAbsPath('actual-reports/messages.ndjson'));
+  return messages.filter(({ pickle }) => pickle).map(({ pickle }) => pickle.location.line);
 }
