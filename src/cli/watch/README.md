@@ -40,4 +40,4 @@ The point at which the child performs the handshake depends on the project confi
 - `ipc.ts`: message types, watch metadata, and the generation handshake.
 - `paths.ts`: watched roots, direct files, exclusions, and Git-ignore resolution.
 - `gitIgnore.ts`: loading and applying Git-ignore rules.
-- `fileFilter.ts`: extension and direct-file filtering.
+- `fileFilter.ts`: path exclusions and the extension and direct-file checks shared by watcher registration and file events.

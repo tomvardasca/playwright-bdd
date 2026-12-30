@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createFileFilter } from '../../dist/cli/watch/fileFilter.js';
 import { test, expect, normalize, TestDir } from '../_helpers/index.mjs';
 import { GENERATION_COMPLETED, GENERATION_FAILED, WatchProcess } from './helpers/watchProcess.mjs';
 
@@ -50,6 +51,66 @@ test(`${testDir.name}: include paths`, async () => {
   } finally {
     await watchProcess.stop();
     fs.rmSync(extraWatchPath, { recursive: true });
+  }
+});
+
+test(`${testDir.name}: only watches directly included .txt files`, async () => {
+  setup();
+  const included = 'src/included.txt';
+  const other = 'src/other.txt';
+  testDir.writeFile(included, 'initial');
+  testDir.writeFile(other, 'initial');
+  const watchProcess = new WatchProcess(testDir).start({
+    env: { WATCH_INCLUDE: included, NODE_OPTIONS: '--import=./helpers/logWatches.mjs' },
+  });
+
+  try {
+    await watchProcess.ready();
+    expect(watchProcess.output).toContain(`[watch] ${normalize(included)}`);
+    expect(watchProcess.output).not.toContain(`[watch] ${normalize(other)}`);
+
+    const output = await watchProcess.changeAndWait(() => testDir.writeFile(included, 'updated'));
+    expect(output).toContain(`[bddgen] changed ${normalize(included)}`);
+  } finally {
+    await watchProcess.stop();
+  }
+});
+
+test(`${testDir.name}: scans the direct file list once across registration and events`, () => {
+  const files = Array.from({ length: 32 }, (_, i) => testDir.getAbsPath(`src/input-${i}.json`));
+  const { directFilesToWatch, readCount } = trackDirectFileReads(files);
+  const filter = createFileFilter({
+    directFilesToWatch,
+    extensions: ['.ts'],
+    ignoredPaths: [],
+    gitIgnores: [],
+    roots: [],
+  });
+
+  for (const file of files) {
+    testDir.writeFile(file, '{}');
+    expect(filter.isIgnoredPath(file, fs.statSync(file))).toBe(false);
+    expect(filter.isWatchedFile(file)).toBe(true);
+  }
+  expect(readCount()).toBeLessThanOrEqual(files.length);
+});
+
+test(`${testDir.name}: detects renames to and from watched extensions`, async () => {
+  setup();
+  const ignored = testDir.getAbsPath('src/assets.txt/input.txt');
+  const watchedFile = 'src/assets.txt/input.TS';
+  const watched = testDir.getAbsPath(watchedFile);
+  testDir.writeFile(ignored, '// input');
+  const watchProcess = new WatchProcess(testDir).start();
+
+  try {
+    await watchProcess.ready();
+    const added = await watchProcess.changeAndWait(() => fs.renameSync(ignored, watched));
+    expect(added).toContain(`[bddgen] changed ${normalize(watchedFile)}`);
+    const removed = await watchProcess.changeAndWait(() => fs.renameSync(watched, ignored));
+    expect(removed).toContain(`[bddgen] changed ${normalize(watchedFile)}`);
+  } finally {
+    await watchProcess.stop();
   }
 });
 
@@ -191,4 +252,16 @@ function createExternalFile(extraWatchPath, { footer = '' } = {}) {
     path.join(extraWatchPath, 'external.ts'),
     ['export const value = 1;', footer].filter(Boolean).join('\n\n'),
   );
+}
+
+function trackDirectFileReads(files) {
+  // Count array element reads to catch repeated scans without timing filesystem operations.
+  let reads = 0;
+  const directFilesToWatch = new Proxy(files, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  return { directFilesToWatch, readCount: () => reads };
 }
