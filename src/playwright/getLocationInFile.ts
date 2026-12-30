@@ -2,6 +2,8 @@ import url from 'url';
 import { requirePlaywrightModule, playwrightVersion } from './utils';
 import { PlaywrightLocation } from './types';
 
+let utilsBundleMethods: ReturnType<typeof getUtilsBundleMethods>;
+
 /**
  * Finds first frame in the callstack that matches provided file.
  * Constructs location object from that frame.
@@ -17,11 +19,15 @@ import { PlaywrightLocation } from './types';
  * Returned value: { file: 'file-3.js', line: 5, column: 6 }
  */
 export function getLocationInFile(absFilePath: string) {
-  const absFileUrl = url.pathToFileURL(absFilePath).toString();
+  let absFileUrl: string | undefined;
   return getLocationBy((stackFrames) => {
     return stackFrames.find((frame) => {
       const frameFile = frame.getFileName();
-      return frameFile === absFilePath || frameFile === absFileUrl;
+      if (frameFile === absFilePath) return true;
+      // Only ESM frames need a file URL.
+      if (!frameFile?.startsWith('file://')) return false;
+      absFileUrl ??= url.pathToFileURL(absFilePath).href;
+      return frameFile === absFileUrl;
     });
   });
 }
@@ -42,7 +48,8 @@ export function getLocationByOffset(offset: number) {
  * See: https://github.com/microsoft/playwright/blob/main/packages/playwright/src/transform/transform.ts#L261
  */
 function getLocationBy(findFrame: (stackFrame: NodeJS.CallSite[]) => NodeJS.CallSite | undefined) {
-  const { sourceMapSupport } = getUtilsBundleMethods();
+  // Playwright's module hooks can make even cached require() calls costly on every step.
+  const { sourceMapSupport } = (utilsBundleMethods ??= getUtilsBundleMethods());
   const oldPrepareStackTrace = Error.prepareStackTrace;
   // modify prepareStackTrace to return Location object instead of string
   Error.prepareStackTrace = (_error, stackFrames) => {
