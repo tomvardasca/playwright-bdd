@@ -5,7 +5,7 @@ import chokidar, { FSWatcher } from 'chokidar';
 import { areWatchPathsEqual, resolveWatchPaths, WatchPaths } from './paths';
 import { WatchChildMessage, WatchMetadata, StartGenerationMessage } from './ipc';
 import { logger } from '../../utils/logger';
-import { isIgnoredPath, isWatchedFile } from './fileFilter';
+import { createFileFilter } from './fileFilter';
 import { forkWatchChild } from './child';
 import { WatchOutput } from './output';
 
@@ -76,13 +76,14 @@ export class WatchController {
   }
 
   private createWatcher(watchPaths: WatchPaths) {
+    const { isIgnoredPath, isWatchedFile } = createFileFilter(watchPaths);
     const watcher = chokidar.watch(watchPaths.roots, {
       ignoreInitial: true,
-      ignored: (filePath, stats) => isIgnoredPath(filePath, watchPaths, stats),
+      ignored: isIgnoredPath,
     });
     const handleFileChange = (filePath: string) => {
       const absolutePath = path.resolve(filePath);
-      if (isWatchedFile(absolutePath, watchPaths)) this.scheduleRebuild(absolutePath);
+      if (isWatchedFile(absolutePath)) this.scheduleRebuild(absolutePath);
     };
     let isReady = false;
     watcher.on('add', handleFileChange);
