@@ -1,0 +1,10 @@
+{
+  "type": "commonjs",
+  "scripts": {
+    "test": "node run.mjs test",
+    "golden": "node run.mjs golden",
+    "match": "node run.mjs match",
+    "mismatch": "node run.mjs mismatch",
+    "nonvisual": "node run.mjs nonvisual"
+  }
+}
