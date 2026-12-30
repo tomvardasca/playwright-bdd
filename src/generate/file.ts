@@ -16,7 +16,7 @@ import {
 import path from 'node:path';
 import { Formatter, renderContentHash, renderSourceMapUrl } from './formatter';
 import { KeywordsMap, getKeywordsMap } from './i18n';
-import { parse as parseTagsExpression } from '@cucumber/tag-expressions';
+import { PickleFilter } from '../gherkin/pickleFilter';
 import { LANG_EN, isEnglish } from '../config/lang';
 import { GherkinDocumentWithPickles, PickleWithLocation } from '../gherkin/types';
 import { BDDConfig } from '../config/types';
@@ -41,7 +41,7 @@ type TestFileOptions = {
   config: BDDConfig;
   gherkinDocument: GherkinDocumentWithPickles;
   featureSource: string;
-  tagsExpression?: ReturnType<typeof parseTagsExpression>;
+  pickleFilter?: PickleFilter;
 };
 
 export class TestFile {
@@ -254,6 +254,7 @@ export class TestFile {
   }
 
   private renderScenario(scenario: Scenario) {
+    if (this.options.pickleFilter?.isExcluded(scenario)) return [];
     const testTitle = scenario.name;
     const pickle = this.findPickle(scenario.id, testTitle);
     const ownTestTags = getTagNames(scenario.tags);
@@ -269,6 +270,10 @@ export class TestFile {
     const lines: string[] = [];
 
     scenario.examples.forEach((examples) => {
+      if (this.options.pickleFilter?.isExcluded(examples)) {
+        examplesTitleBuilder.skip(examples);
+        return;
+      }
       examples.tableBody.forEach((exampleRow) => {
         const testTitle = examplesTitleBuilder.buildTitle(examples, exampleRow);
         const pickle = this.findPickle(exampleRow.id, testTitle);
@@ -298,7 +303,6 @@ export class TestFile {
     gherkinSteps: readonly Step[],
   ) {
     const testTags = removeDuplicates(getTagNames(pickle.tags));
-    if (this.isSkippedByTagsExpression(testTags)) return [];
 
     const test = new TestGen(
       this.config,
@@ -329,12 +333,6 @@ export class TestFile {
     }
 
     return pickle;
-  }
-
-  private isSkippedByTagsExpression(tags: string[]) {
-    // see: https://github.com/cucumber/tag-expressions/tree/main/javascript
-    const { tagsExpression } = this.options;
-    return tagsExpression && !tagsExpression.evaluate(tags);
   }
 
   private getWorldFixtureName() {

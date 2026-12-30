@@ -20,6 +20,11 @@ export class ExamplesTitleBuilder {
 
   constructor(private options: ExamplesTitleBuilderOptions) {}
 
+  skip(examples: Examples) {
+    // <_index_> counts rows across the whole outline, including filtered Examples blocks.
+    this.exampleIndex += examples.tableBody.length;
+  }
+
   buildTitle(examples: Examples, exampleRow: TableRow) {
     this.exampleIndex++;
     const titleTemplate = this.getTitleTemplate(examples);
