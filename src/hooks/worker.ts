@@ -109,22 +109,16 @@ async function runWorkerHook({ test, hook, fixtures }: WorkerHookRunInfo) {
   }
 }
 
-export function getWorkerHooksToRun(type: WorkerHookType, tags: string[]) {
-  return workerHooks
-    .filter((hook) => hook.type === type)
-    .filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
+export function getWorkerHooks(type: WorkerHookType) {
+  return workerHooks.filter((hook) => hook.type === type);
 }
 
-// Only discard unrelated tags when every tagged hook matches a single literal.
-// For compound or escaped expressions keep the complete scenario tags.
-export function getWorkerHookTagNames(type: WorkerHookType) {
-  const tags = new Set<string>();
-  for (const hook of workerHooks) {
-    if (hook.type !== type || !hook.tagsExpression) continue;
-    if (!hook.literalTag) return;
-    tags.add(hook.literalTag);
-  }
-  return tags;
+export function getWorkerHooksToRun(
+  type: WorkerHookType,
+  tags: string[],
+  hooks = getWorkerHooks(type),
+) {
+  return hooks.filter((hook) => !hook.tagsExpression || hook.tagsExpression.evaluate(tags));
 }
 
 export function getWorkerHooksFixtureNames(hooks: WorkerHook[]) {

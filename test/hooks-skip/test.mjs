@@ -1,4 +1,4 @@
-import { test, expectCalls, TestDir, execPlaywrightTest } from '../_helpers/index.mjs';
+import { test, expect, expectCalls, TestDir, execPlaywrightTest } from '../_helpers/index.mjs';
 
 const testDir = new TestDir(import.meta);
 
@@ -44,4 +44,22 @@ test(`${testDir.name} matches distinct tag lists for compound worker hooks`, () 
 
   expectCalls('worker 0: AfterAll ', stdout, ['conditional', '1']);
   expectCalls('worker 0: worker hook lookups: ', stdout, ['beforeAll, afterAll, afterAll']);
+});
+
+test(`${testDir.name} stops reading rows when every worker hook has matched`, async () => {
+  const { workerHookFactory } = await import('../../dist/hooks/worker.js');
+  const { getWorkerHooksForFile } = await import('../../dist/hooks/workerSelection.js');
+  const beforeAll = workerHookFactory('beforeAll', {});
+  beforeAll({ tags: '@active and not @disabled' }, () => {});
+  const rows = [
+    { tags: ['@active', '@disabled'] },
+    { tags: ['@active'] },
+    {
+      get tags() {
+        throw new Error('All hooks already matched');
+      },
+    },
+  ];
+
+  expect([...getWorkerHooksForFile('beforeAll', rows)]).toHaveLength(1);
 });
