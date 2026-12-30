@@ -1,9 +1,16 @@
 import { expect } from '@playwright/test';
 import { createBdd, DataTable, test as base } from 'playwright-bdd';
 
-export const test = base.extend<{ label: string; bddDataTable: string }>({
+export const test = base.extend<{
+  label: string;
+  bddDataTable: string;
+  bddDataTables: string;
+  JSON: string;
+}>({
   label: 'id',
   bddDataTable: 'fixture',
+  bddDataTables: 'tables fixture',
+  JSON: 'JSON fixture',
   Given: async ({ Given }, use) => {
     await use(async (text, argument, fixtures) => {
       await Given(text, argument, fixtures);
@@ -35,4 +42,9 @@ AfterStep(({ $step }) => {
 
 Given('another step', ({ bddDataTable }) => {
   expect(bddDataTable).toBe('fixture');
+});
+
+Given('a step with fixtures', ({ bddDataTables, JSON }) => {
+  expect(bddDataTables).toBe('tables fixture');
+  expect(JSON).toBe('JSON fixture');
 });

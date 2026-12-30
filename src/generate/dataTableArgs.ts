@@ -1,4 +1,5 @@
 import type { PickleStepArgument } from '@cucumber/messages';
+import type { BDDConfig } from '../config/types';
 import { calculateSha1 } from '../utils';
 import type { StepData } from './test';
 
@@ -12,15 +13,14 @@ export class DataTableArgs {
   private readonly indexes = new Map<string, number>();
   private readonly tables: string[] = [];
 
-  constructor(private quote: (json: string) => string) {}
+  constructor(private readonly quotes: BDDConfig['quotes']) {}
 
   format(argument: PickleStepArgument, inlineTables: boolean) {
     const json = JSON.stringify(argument);
     const rows = argument.dataTable?.rows;
     // Gherkin enforces the same cell count in every row.
     if (inlineTables || !rows?.length || rows.length * rows[0].cells.length < minCells) {
-      // JSON permits literal line separators. They shift source maps for subsequent Examples.
-      return json.replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+      return escapeLineSeparators(json);
     }
 
     return `${helperName}(${this.getIndex(json)})`;
@@ -32,10 +32,17 @@ export class DataTableArgs {
     return [
       `function ${helperName}(index) { return JSON.parse(bddDataTables[index]); }`,
       'const bddDataTables = [',
-      ...this.tables.map((json) => `  ${this.quote(json)},`),
+      ...this.tables.map((json) => `  ${escapeLineSeparators(this.quote(json))},`),
       '];',
       '',
     ];
+  }
+
+  private quote(json: string) {
+    // JSON already escapes control characters. Avoid a JS callback for every JSON delimiter.
+    if (this.quotes === 'double') return JSON.stringify(json);
+    if (this.quotes === 'backtick') return `\`${json.replace(/[`\\]|\$(?=\{)/g, '\\$&')}\``;
+    return `'${json.replace(/['\\]/g, '\\$&')}'`;
   }
 
   private getIndex(json: string) {
@@ -72,4 +79,9 @@ export function hasDataTableHelperFixture(steps: StepData[]) {
   return steps.some(({ fixtureNames }) =>
     fixtureNames.some((name) => name === helperName || name.includes('\\u')),
   );
+}
+
+// JSON permits literal line separators. They shift source maps for subsequent Examples.
+function escapeLineSeparators(json: string) {
+  return json.replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 }

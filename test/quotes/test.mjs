@@ -13,19 +13,35 @@ test(`${testDir.name}: escapes titles and arguments and keeps small tables inlin
 test(`${testDir.name}: stores each distinct large table once and passes fresh values to steps`, () => {
   const spec = runTableFeature('data-tables');
   testDir.expectFileContainsCounts(spec, {
-    'bddDataTable(0)': 2,
+    'bddDataTable(0)': 4,
     'bddDataTable(1)': 2,
     '"dataTable":': 2,
   });
   testDir.expectFileContains(spec, [
     "await Given('a step 1', bddDataTable(0), { label });",
     "await And('a step 2', bddDataTable(1), { label });",
+    "await And('a step with fixtures', null, { bddDataTables, JSON });",
   ]);
+});
+
+test(`${testDir.name}: stored tables preserve JavaScript escaping in every quote style`, async () => {
+  const { DataTableArgs } = await import('../../dist/generate/dataTableArgs.js');
+  const { jsStringWrap } = await import('../../dist/utils/jsStringWrap.js');
+  // A UTF-8 feature file cannot contain isolated UTF-16 surrogates.
+  const value = '\ud800/\udfff/\\ud800/🎲/\r\n/\u2028\u2029/\'"`/\\${name}/$$/$&';
+  const argument = tableWithValue(value);
+
+  for (const quotes of ['single', 'double', 'backtick']) {
+    const tables = new DataTableArgs(quotes);
+    tables.format(argument, false);
+    const literal = jsStringWrap(JSON.stringify(argument), { quotes });
+    expect(tables.render()).toContain(`  ${literal},`);
+  }
 });
 
 test(`${testDir.name}: inline arguments stay on one source line`, async () => {
   const { DataTableArgs } = await import('../../dist/generate/dataTableArgs.js');
-  const tables = new DataTableArgs(JSON.stringify);
+  const tables = new DataTableArgs('double');
   const value = 'a\u2028b\u2029c';
   const small = { dataTable: { rows: [{ cells: [{ value }] }] } };
   const docString = { docString: { content: value } };
@@ -43,7 +59,7 @@ test(`${testDir.name}: inline arguments stay on one source line`, async () => {
 
 test(`${testDir.name}: uses short keys for long tables and reuses alternating values`, async () => {
   const { DataTableArgs } = await import('../../dist/generate/dataTableArgs.js');
-  const tables = new DataTableArgs(JSON.stringify);
+  const tables = new DataTableArgs('double');
   const shared = 'x'.repeat(8192);
   const inputs = ['A', 'B', 'C'].map((value) => tableWithValue(`${shared}${value}${shared}`));
   const expected = ['bddDataTable(0)', 'bddDataTable(1)', 'bddDataTable(2)'];

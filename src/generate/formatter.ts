@@ -27,10 +27,11 @@ export type ImportTestFrom = {
 };
 
 export class Formatter {
-  readonly dataTableArgs = new DataTableArgs((json) => this.quoted(json));
+  readonly dataTableArgs: DataTableArgs;
   private fixtureOptions: string;
 
   constructor(private config: BDDConfig) {
+    this.dataTableArgs = new DataTableArgs(config.quotes);
     this.fixtureOptions = `{ scope: ${this.quoted('test')}, box: true }`;
   }
 
