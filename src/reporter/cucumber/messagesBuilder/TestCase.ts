@@ -31,7 +31,7 @@ export class TestCase {
 
   constructor(
     public id: string,
-    private gherkinDocuments: GherkinDocumentWithPickles[],
+    private gherkinDocuments: ReadonlyMap<string, GherkinDocumentWithPickles>,
     private testRunStartedId: string,
   ) {}
 
@@ -130,7 +130,7 @@ export class TestCase {
   }
 
   private findPickle(testCaseRun: TestCaseRun) {
-    const doc = this.gherkinDocuments.find((doc) => doc.uri === testCaseRun.featureUri);
+    const doc = this.gherkinDocuments.get(testCaseRun.featureUri);
     if (!doc) {
       throw new Error(`GherkinDocument not found for test: ${testCaseRun.test.title}`);
     }
