@@ -1,7 +1,7 @@
 /**
  * Load steps using Playwright's importOrRequire.
  */
-import { resolveFiles } from '../utils/paths';
+import { Glob, resolveFiles } from '../utils/paths';
 import { toArray } from '../utils';
 import { requireOrImport } from '../playwright/requireOrImport';
 import { registerExportedTests } from './exportedTest';
@@ -24,6 +24,6 @@ export async function loadStepsFromFile(filePath: string) {
   return registerExportedTests(filePath, obj);
 }
 
-export async function resolveStepFiles(cwd: string, patterns: string | string[]) {
-  return resolveFiles(cwd, toArray(patterns), DEFAULT_STEP_EXTENSIONS);
+export async function resolveStepFiles(cwd: string, patterns: string | string[], glob?: Glob) {
+  return resolveFiles(cwd, toArray(patterns), { extension: DEFAULT_STEP_EXTENSIONS, glob });
 }
