@@ -4,6 +4,7 @@
  */
 import { Background, PickleStep, Step } from '@cucumber/messages';
 import { StepData } from './test';
+import { findStepByAstNodeIds } from '../gherkin/findStepByAstNodeIds';
 import { AutofillMap } from '../utils/AutofillMap';
 import { Formatter } from './formatter';
 import { getKeywordEng, KeywordsMap } from './i18n';
@@ -22,7 +23,7 @@ export class BackgroundGen {
   }
 
   findGherkinStep(pickleStep: PickleStep) {
-    return this.bg.steps.find((step) => pickleStep.astNodeIds.includes(step.id));
+    return findStepByAstNodeIds(this.bg.steps, pickleStep.astNodeIds);
   }
 
   addStepData(stepData: StepData) {
