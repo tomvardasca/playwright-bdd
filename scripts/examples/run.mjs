@@ -32,7 +32,7 @@ function getExampleDirs() {
       .readdirSync('examples', { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-      // ai example is expected to fail
-      .filter((dir) => dir !== 'node_modules' && dir !== 'ai')
+      // The AI example is expected to fail and the screenshot benchmark is opt-in.
+      .filter((dir) => !['node_modules', 'ai', 'cucumber-visual'].includes(dir))
   );
 }
