@@ -18,7 +18,10 @@ export class DataTableArgs {
     const json = JSON.stringify(argument);
     const rows = argument.dataTable?.rows;
     // Gherkin enforces the same cell count in every row.
-    if (inlineTables || !rows?.length || rows.length * rows[0].cells.length < minCells) return json;
+    if (inlineTables || !rows?.length || rows.length * rows[0].cells.length < minCells) {
+      // JSON permits literal line separators. They shift source maps for subsequent Examples.
+      return json.replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+    }
 
     return `${helperName}(${this.getIndex(json)})`;
   }

@@ -23,6 +23,24 @@ test(`${testDir.name}: stores each distinct large table once and passes fresh va
   ]);
 });
 
+test(`${testDir.name}: inline arguments stay on one source line`, async () => {
+  const { DataTableArgs } = await import('../../dist/generate/dataTableArgs.js');
+  const tables = new DataTableArgs(JSON.stringify);
+  const value = 'a\u2028b\u2029c';
+  const small = { dataTable: { rows: [{ cells: [{ value }] }] } };
+  const docString = { docString: { content: value } };
+
+  for (const [argument, inline] of [
+    [small, false],
+    [tableWithValue(value), true],
+    [docString, false],
+  ]) {
+    const rendered = tables.format(argument, inline);
+    expect(rendered).not.toMatch(/[\u2028\u2029]/);
+    expect(JSON.parse(rendered)).toEqual(argument);
+  }
+});
+
 test(`${testDir.name}: uses short keys for long tables and reuses alternating values`, async () => {
   const { DataTableArgs } = await import('../../dist/generate/dataTableArgs.js');
   const tables = new DataTableArgs(JSON.stringify);
