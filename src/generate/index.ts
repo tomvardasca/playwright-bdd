@@ -60,9 +60,9 @@ export class TestFilesGenerator {
     const { files, finalPatterns } = await resolveFeatureFiles(configDir, features);
     this.logger.logLoadingFeatures(files, finalPatterns);
     await this.featuresLoader.load(files, {
+      pickleFilter: this.pickleFilter,
       relativeTo: configDir,
       defaultDialect: language,
-      pickleFilter: this.pickleFilter,
     });
     this.handleFeatureParseErrors();
   }

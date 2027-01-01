@@ -22,13 +22,13 @@ export function resolveFeatureFiles(cwd: string, patterns: string | string[]) {
 }
 
 type LoadFeaturesOptions = {
+  pickleFilter?: PickleFilter;
   // Default is 'en'.
   // See: https://github.com/cucumber/gherkin-streams/blob/main/src/makeGherkinOptions.ts#L5
   defaultDialect?: string;
   // If relativeTo is provided, uri in gherkin documents will be relative to it.
   // See: https://github.com/cucumber/gherkin-streams/blob/main/src/SourceMessageStream.ts#L31
   relativeTo?: string;
-  pickleFilter?: PickleFilter;
 };
 
 const newId = IdGenerator.uuid();
