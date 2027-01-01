@@ -56,6 +56,7 @@ export class TestCaseRun {
     public result: pw.TestResult,
     public hooks: AutofillMap<string, Hook>,
     private sourceMapped: boolean,
+    public skipAttachments = false,
   ) {
     this.id = this.generateTestCaseRunId();
     this.projectInfo = getProjectInfo(this.test);

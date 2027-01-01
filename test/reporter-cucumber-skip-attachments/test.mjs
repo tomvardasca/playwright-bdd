@@ -1,5 +1,11 @@
 import { test, expect, TestDir, execPlaywrightTest } from '../_helpers/index.mjs';
 
+import {
+  getMessagesBuilder,
+  registerReporter,
+  unregisterReporter,
+} from '../../dist/reporter/cucumber/reporters-registry.js';
+
 const testDir = new TestDir(import.meta);
 
 test(testDir.name, async () => {
@@ -10,6 +16,17 @@ test(testDir.name, async () => {
   checkJsonNoAttachments();
   checkJsonFilteredAttachments();
   checkHtmlFilteredAttachments();
+});
+
+test(`${testDir.name} omits attachment messages only when all reporters skip them`, () => {
+  for (const flags of [[true], [true, true], [false, true], [true, false]]) {
+    try {
+      flags.forEach((skip) => registerReporter(skip));
+      expect(getMessagesBuilder().skipAttachments).toBe(flags.every(Boolean));
+    } finally {
+      flags.forEach(() => unregisterReporter());
+    }
+  }
 });
 
 function checkMessagesNoAttachments() {

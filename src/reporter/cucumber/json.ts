@@ -135,6 +135,7 @@ export default class JsonReporter extends BaseReporter {
   constructor(internalOptions: InternalOptions, userOptions: JsonReporterOptions = {}) {
     super(internalOptions);
     this.userOptions = { ...defaults, ...userOptions };
+    this.skipsAllAttachments = this.userOptions.skipAttachments === true;
     this.setOutputStream(this.userOptions.outputFile);
     this.eventBroadcaster.on('envelope', (envelope: messages.Envelope) => {
       if (doesHaveValue(envelope.testRunFinished)) {

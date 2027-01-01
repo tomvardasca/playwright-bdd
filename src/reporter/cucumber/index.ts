@@ -49,7 +49,7 @@ export default class CucumberReporterAdapter<
     this.type = $type;
     this.userOptions = userOptions as unknown as CucumberReporterOptions<T>;
     this.reporter = this.createCucumberReporter();
-    this.isFirstReporter = registerReporter();
+    this.isFirstReporter = registerReporter(this.reporter.skipsAllAttachments);
   }
 
   onBegin(config: FullConfig) {

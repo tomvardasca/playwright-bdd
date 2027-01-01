@@ -37,6 +37,7 @@ export class MessagesBuilder {
 
   private fullConfig!: pw.FullConfig;
   private fullResult!: pw.FullResult;
+  public skipAttachments = false;
   public testRun = new TestRun();
   public testCaseRuns: TestCaseRun[] = [];
   private testCases = new AutofillMap</* testId */ string, TestCase>();
@@ -92,6 +93,7 @@ export class MessagesBuilder {
       result,
       this.hooks,
       sourceMapped,
+      this.skipAttachments,
     );
     this.testCaseRuns.push(testCaseRun);
   }

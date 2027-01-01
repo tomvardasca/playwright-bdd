@@ -11,7 +11,11 @@ export function getMessagesBuilder() {
   return messagesBuilder;
 }
 
-export function registerReporter() {
+export function registerReporter(skipsAllAttachments: boolean) {
+  // A single consumer (including a custom reporter) can require the complete envelopes.
+  const builder = getMessagesBuilder();
+  builder.skipAttachments =
+    (cucumberReportersCount === 0 || builder.skipAttachments) && skipsAllAttachments;
   cucumberReportersCount++;
   return cucumberReportersCount === 1;
 }

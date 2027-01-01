@@ -15,7 +15,8 @@ export class TestStepAttachments {
   ) {}
 
   buildMessages() {
-    if (!this.pwStep) return [];
+    // Keep attachment ownership for hook detection, but avoid encoding unused bodies.
+    if (!this.pwStep || this.testCaseRun.skipAttachments) return [];
     return this.testCaseRun.attachmentMapper
       .getStepAttachments(this.pwStep)
       .map((pwAttachment) => this.buildAttachmentMessage(pwAttachment));

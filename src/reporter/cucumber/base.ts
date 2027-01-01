@@ -17,6 +17,7 @@ export type InternalOptions = {
 };
 
 export default class BaseReporter {
+  public skipsAllAttachments = false;
   public eventBroadcaster = new EventEmitter<Record<'envelope', [messages.Envelope]>>();
   protected outputStream: Writable = process.stdout;
   protected outputDir = '';
