@@ -17,13 +17,19 @@ type ExamplesTitleBuilderOptions = {
 
 export class ExamplesTitleBuilder {
   private exampleIndex = 0;
+  private currentExamples?: Examples;
+  private currentTemplate = '';
 
   constructor(private options: ExamplesTitleBuilderOptions) {}
 
   buildTitle(examples: Examples, exampleRow: TableRow) {
     this.exampleIndex++;
-    const titleTemplate = this.getTitleTemplate(examples);
-    return this.fillTemplate(titleTemplate, examples, exampleRow);
+    // All rows of an Examples block share the template. Finding it scans the feature's comments.
+    if (examples !== this.currentExamples) {
+      this.currentTemplate = this.getTitleTemplate(examples);
+      this.currentExamples = examples;
+    }
+    return this.fillTemplate(this.currentTemplate, examples, exampleRow);
   }
 
   private getTitleTemplate(examples: Examples) {

@@ -58,6 +58,9 @@ function checkScenarioOutline(outDir) {
   expect(content).toContain(`test("Test with 3 and \\"6\\", extra >, without <notexist>",`);
   expect(content).toContain(`test("title format over tag, start is 4",`);
   expect(content).toContain(`test("title format below tag, start is 5",`);
+  // An empty format below a tag falls back to the Examples name.
+  expect(content).toContain(`test("Row 5 with 6",`);
+  expect(content).toContain(`test("Row 6 with 7",`);
 
   // Custom examples title via scenario name
   expect(content).toContain(
