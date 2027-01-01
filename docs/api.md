@@ -166,6 +166,28 @@ Then('The color is {color}', async ({}, color: Color) => {
 });
 ```
 
+## `registerNativeLabels()` / `getByNativeLabel()` :id=native-labels
+
+Use this opt-in locator on large forms with HTML labels. Register the selector once per worker before creating any pages. It works with unmodified Playwright and leaves `page.getByLabel()` unchanged.
+
+```ts
+import { createBdd, getByNativeLabel, registerNativeLabels } from 'playwright-bdd';
+
+const { BeforeWorker, When } = createBdd();
+
+BeforeWorker(async () => {
+  await registerNativeLabels();
+});
+
+When('I enter the credit amount', async ({ page }) => {
+  await getByNativeLabel(page, 'Credit').fill('17');
+});
+```
+
+`getByNativeLabel(page, text)` returns a Playwright `Locator` for controls associated with a `<label>` through `for` or nesting. It compares the label's full `textContent`, including hidden descendants, with the supplied string. It trims both strings, collapses whitespace and matches case exactly. Each control appears once in document order. Actions such as `fill()` still require one match.
+
+The selector searches the page's light DOM and ignores ARIA naming. Use `page.getByLabel()` for ARIA labels, shadow roots, partial matches or regular expressions.
+
 ## `BeforeWorker()` / `BeforeAll()` :id=before-worker
 
 Defines a hook that runs **once in each worker**, before all scenarios. You can target the hook to specific scenarios by providing the `tags` option. `BeforeWorker` and `BeforeAll` are aliases.

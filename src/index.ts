@@ -12,3 +12,4 @@ export type {
   PlaywrightStyleStepCtor,
   PlaywrightStyleStepFn,
 } from './steps/styles/playwrightStyle';
+export { getByNativeLabel, registerNativeLabels } from './playwright/nativeLabels';

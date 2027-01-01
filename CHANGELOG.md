@@ -3,6 +3,7 @@
 > This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
+* Add opt-in `getByNativeLabel()` for large forms with explicit or wrapping HTML labels.
 
 ## [10.0.0] - 2026-12-18
 * feat: opt-in `useStepIndex` for fast step matching with large Cucumber and BDD Expression step definition sets ([#407](https://github.com/vitalets/playwright-bdd/issues/407), [#408](https://github.com/vitalets/playwright-bdd/pull/408)).
