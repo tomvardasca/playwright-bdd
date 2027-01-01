@@ -6,7 +6,7 @@ import tg from 'tinyglobby';
 import { TestFile } from './file';
 import { FeaturesLoader, resolveFeatureFiles } from '../gherkin/featuresLoader';
 import { Snippets } from '../snippets';
-import { parse as parseTagsExpression } from '@cucumber/tag-expressions';
+import { PickleFilter } from '../gherkin/pickleFilter';
 import { exit } from '../utils/exit';
 import { loadSteps, loadStepsFromFile, resolveStepFiles } from '../steps/loader';
 import { relativeToCwd } from '../utils/paths';
@@ -20,12 +20,12 @@ import { TestFilesGeneratorLogger } from './logger';
 export class TestFilesGenerator {
   private featuresLoader = new FeaturesLoader();
   private files: TestFile[] = [];
-  private tagsExpression?: ReturnType<typeof parseTagsExpression>;
+  private pickleFilter?: PickleFilter;
   private logger: TestFilesGeneratorLogger;
 
   constructor(private config: BDDConfig) {
     this.logger = new TestFilesGeneratorLogger({ verbose: config.verbose });
-    if (config.tags) this.tagsExpression = parseTagsExpression(config.tags);
+    if (config.tags) this.pickleFilter = new PickleFilter(config.tags);
   }
 
   async generate() {
@@ -60,6 +60,7 @@ export class TestFilesGenerator {
     const { files, finalPatterns } = await resolveFeatureFiles(configDir, features);
     this.logger.logLoadingFeatures(files, finalPatterns);
     await this.featuresLoader.load(files, {
+      pickleFilter: this.pickleFilter,
       relativeTo: configDir,
       defaultDialect: language,
     });
@@ -83,7 +84,7 @@ export class TestFilesGenerator {
           config: this.config,
           gherkinDocument,
           featureSource: this.featuresLoader.getSourceContent(gherkinDocument.uri!),
-          tagsExpression: this.tagsExpression,
+          pickleFilter: this.pickleFilter,
         }).build();
       })
       // render only files that have at least one executable test

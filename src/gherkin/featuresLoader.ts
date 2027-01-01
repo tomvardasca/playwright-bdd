@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateMessages } from '@cucumber/gherkin';
+import { compile, generateMessages } from '@cucumber/gherkin';
 import { Query as GherkinQuery } from '@cucumber/gherkin-utils';
 import { ParseError, Pickle, IdGenerator, SourceMediaType } from '@cucumber/messages';
 import { resolveFiles } from '../utils/paths';
@@ -15,12 +15,14 @@ import { toArray } from '../utils';
 import { GherkinDocumentWithPickles, PickleWithLocation } from './types';
 import { TagsFromPathInjector } from './TagsFromPathInjector';
 import { AutofillMap } from '../utils/AutofillMap';
+import { PickleFilter } from './pickleFilter';
 
 export function resolveFeatureFiles(cwd: string, patterns: string | string[]) {
   return resolveFiles(cwd, toArray(patterns), 'feature');
 }
 
 type LoadFeaturesOptions = {
+  pickleFilter?: PickleFilter;
   // Default is 'en'.
   // See: https://github.com/cucumber/gherkin-streams/blob/main/src/makeGherkinOptions.ts#L5
   defaultDialect?: string;
@@ -87,6 +89,10 @@ export class FeaturesLoader {
 
     envelopes.forEach((envelope) => {
       this.gherkinQuery.update(envelope);
+      if (options.pickleFilter && envelope.gherkinDocument) {
+        const selected = options.pickleFilter.filter(envelope.gherkinDocument, uri);
+        for (const pickle of compile(selected, uri, newId)) this.gherkinQuery.update({ pickle });
+      }
       if (envelope.parseError) {
         this.parseErrors.push(envelope.parseError);
       }
@@ -107,7 +113,7 @@ function makeGherkinOptions(options: LoadFeaturesOptions) {
     defaultDialect: options.defaultDialect,
     includeSource: true,
     includeGherkinDocument: true,
-    includePickles: true,
+    includePickles: !options.pickleFilter,
     newId,
   };
 }
