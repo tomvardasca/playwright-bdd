@@ -28,3 +28,9 @@ Given('collision:body{DocString}', { bddExpr: true }, ({}, body) => {
 Given('I choose an item', ({}) => {});
 Given(/^I choose an item$/, ({}) => {});
 Given('I choose an item', { tags: '@special' }, ({}) => {});
+
+Given('a step:table{DataTable}', { bddExpr: true, tags: '@special' }, ({ log }, table) => {
+  log(`special: ${table.raw()[0][0]}`);
+});
+Given('a {word}', { tags: '@other and not @disabled' }, ({ log }) => log('other'));
+Given('a step', ({ log }) => log('fallback'));
