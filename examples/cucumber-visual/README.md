@@ -36,6 +36,25 @@ npm run mismatch -- run-Ab12Cd
 
 Golden creation uses `--update-snapshots=all` only in a new, Git-ignored `.cache/run-*` directory. Each snapshot name includes the account, phase and target. Comparisons use `--update-snapshots=none`, so missing or changed images fail. Each Playwright invocation has a separate results directory. Remove the individual run directory when finished.
 
+## Repeat small runs faster
+
+On Node 26, use a local compile cache for repeated generation and test commands. The first run populates the cache. Use a private, writable directory outside the generated test tree and reuse it across runs. For example, in a POSIX shell, run the following from the example directory.
+
+```sh
+export NODE_COMPILE_CACHE="$PWD/.cache/node"
+npm run golden -- 4
+```
+
+For this static Chromium example, try uncapped frames when comparing existing screenshots. Replace the sample ID with the one from the golden run.
+
+```sh
+npm run match -- run-Ab12Cd
+BDD_FAST_FRAMES=1 npm run match -- run-Ab12Cd
+BDD_FAST_FRAMES=1 npm run mismatch -- run-Ab12Cd
+```
+
+The last command should fail and produce a diff. The frame option affects only the match and mismatch commands. It keeps reference generation, snapshot thresholds and retries unchanged. It can reduce wall time but consume more CPU. It changes requestAnimationFrame timing, so leave it off for animated or timing-sensitive tests and on CPU-constrained workers. The compile cache works independently. Unset NODE_COMPILE_CACHE to disable it.
+
 ## Count the workload
 
 The runner cycles through the four seed rows in [accounts.feature](features/accounts.feature), giving each account a unique ID. It writes up to 100 Examples rows per generated feature file to keep individual Playwright specs small. Every fourth account starts with 1,000 transfers. The full history is rendered in a scrollable list and its item count is checked.
