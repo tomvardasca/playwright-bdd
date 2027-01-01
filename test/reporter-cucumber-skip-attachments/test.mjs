@@ -1,5 +1,7 @@
 import { test, expect, TestDir, execPlaywrightTest } from '../_helpers/index.mjs';
 
+import { AttachmentMapper } from '../../dist/reporter/cucumber/messagesBuilder/AttachmentMapper.js';
+
 const testDir = new TestDir(import.meta);
 
 test(testDir.name, async () => {
@@ -10,6 +12,30 @@ test(testDir.name, async () => {
   checkJsonNoAttachments();
   checkJsonFilteredAttachments();
   checkHtmlFilteredAttachments();
+});
+
+test(`${testDir.name} preserves ownership and order for repeated attachment references`, () => {
+  const first = { name: 'log' };
+  const second = { name: 'log' };
+  const third = { name: 'log' };
+  const hidden = { name: '_hidden' };
+  const mapper = new AttachmentMapper({
+    attachments: [first, second, first, hidden, third],
+    stdout: [],
+    stderr: [],
+  });
+  const step = { attachments: [hidden, third, first], steps: [] };
+  const assigned = mapper.populateStepAttachments(step);
+  expect(assigned).toHaveLength(2);
+  expect(assigned[0]).toBe(third);
+  expect(assigned[1]).toBe(first);
+  const hook = {};
+  mapper.mapUnprocessedAttachments(hook);
+  const remaining = mapper.getStepAttachments(hook);
+  expect(remaining).toHaveLength(2);
+  expect(remaining[0]).toBe(second);
+  expect(remaining[1]).toBe(first);
+  expect(mapper.hasUnprocessedAttachments()).toBe(false);
 });
 
 function checkMessagesNoAttachments() {
