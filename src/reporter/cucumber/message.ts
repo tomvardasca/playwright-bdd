@@ -20,6 +20,7 @@ export default class MessageReporter extends BaseReporter {
     protected userOptions: MessageReporterOptions = {},
   ) {
     super(internalOptions);
+    this.skipsAllAttachments = this.userOptions.skipAttachments === true;
     this.setOutputStream(this.userOptions.outputFile);
     this.eventBroadcaster.on('envelope', (envelope: messages.Envelope) => {
       if (isAttachmentEnvelope(envelope)) {

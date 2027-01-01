@@ -55,6 +55,7 @@ export default class HtmlReporter extends BaseReporter {
     protected userOptions: HtmlReporterOptions = {},
   ) {
     super(internalOptions);
+    this.skipsAllAttachments = this.userOptions.skipAttachments === true;
     this.setOutputStream(this.userOptions.outputFile);
 
     if (this.userOptions.externalAttachments) {
