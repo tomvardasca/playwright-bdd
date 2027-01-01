@@ -14,7 +14,7 @@ export class StepFinder {
   constructor(private config: BDDConfig) {}
 
   findDefinitions(step: StepMatchInput, tags?: string[]) {
-    let definitions = this.match(step);
+    let definitions = this.match(step, tags);
 
     if (this.config.matchKeywords) {
       definitions = this.filterByKeyword(definitions, step.keywordType);
@@ -27,8 +27,9 @@ export class StepFinder {
     return definitions;
   }
 
-  private match(step: StepMatchInput) {
-    const cached = matchFromCache(step);
+  private match(step: StepMatchInput, tags?: string[]) {
+    const keywordType = this.config.matchKeywords ? step.keywordType : undefined;
+    const cached = matchFromCache(step, keywordType, tags);
     if (cached) return cached;
 
     const matchedDefinitions = this.config.useStepIndex
