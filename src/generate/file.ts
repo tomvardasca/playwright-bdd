@@ -168,7 +168,11 @@ export class TestFile {
   private renderTechnicalSection() {
     const worldFixtureName = this.getWorldFixtureName();
     const featureToTestMapper = new FeatureToTestMapper(this.lines);
-    const bddDataRenderer = new BddDataRenderer(this.tests, featureToTestMapper);
+    const bddDataRenderer = new BddDataRenderer(
+      this.tests,
+      featureToTestMapper,
+      this.config.sourceMaps,
+    );
     this.createSourceMap(featureToTestMapper);
 
     const testUse = this.formatter.testUse([

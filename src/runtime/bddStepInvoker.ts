@@ -4,6 +4,7 @@
 
 import { TestStepInfo } from '@playwright/test';
 import { PickleStepArgument } from '@cucumber/messages';
+import { isSourceMapped } from '../playwright/utils';
 import { getLocationInFile } from '../playwright/getLocationInFile';
 import { BddAutoInjectFixtures, getBddAutoInjectFixtures } from './bddTestFixturesAuto';
 import { formatDuplicateStepsMessage, StepFinder } from '../steps/finder';
@@ -40,8 +41,7 @@ export class BddStepInvoker {
     const stepTextWithKeyword = this.getBddStepData().textWithKeyword;
     const matchedDefinition = this.findStepDefinition(stepText, stepTextWithKeyword);
 
-    // Search the generated file because testInfo.file may already point to the mapped feature.
-    // This call must be exactly here to have correct call stack (before async calls)
+    // Older specs still need the caller on the stack, before the first await.
     const location = getStepLocation(this.bddContext);
 
     const stepParameters = await this.getStepParameters(matchedDefinition);
@@ -206,12 +206,17 @@ export class BddStepInvoker {
   }
 }
 
-/**
- * Finds the current BDD step call in the generated spec file and returns its report location.
- * Without source maps, the location points to the generated `.spec.js` file.
- * With source maps, the stack frame is mapped back to the original `.feature` file.
- */
-function getStepLocation({ config, featureUri }: BddContext) {
-  const generatedFile = getSpecFileByFeatureFile(config, featureUri);
-  return getLocationInFile(generatedFile);
+function getStepLocation({ testInfo, stepIndex, bddTestData, config, featureUri }: BddContext) {
+  const file = testInfo.file;
+  const mapped = isSourceMapped(file);
+  const columns = mapped ? bddTestData.gherkinStepColumns : bddTestData.pwStepColumns;
+  const column = Array.isArray(columns) ? columns[stepIndex] : columns;
+  if (column !== undefined) {
+    const step = bddTestData.steps[stepIndex];
+    const line = mapped ? step.gherkinStepLine : step.pwStepLine;
+    return { file, line, column };
+  }
+
+  // Pre-existing specs or an unapplied source map lack columns for the reported file.
+  return getLocationInFile(getSpecFileByFeatureFile(config, featureUri));
 }

@@ -25,6 +25,8 @@ export type ImportTestFrom = {
   varName?: string;
 };
 
+export const stepCallPrefix = 'await ';
+
 export class Formatter {
   private fixtureOptions: string;
 
@@ -164,7 +166,7 @@ export class Formatter {
       : '';
     const argumentArg = argument ? JSON.stringify(argument) : fixtures ? 'null' : '';
     const args = [textArg, argumentArg, fixtures].filter((arg) => arg !== '').join(', ');
-    return `await ${keywordEng}(${args}); // step: ${pickleStepIds.join(',')}`;
+    return `${stepCallPrefix}${keywordEng}(${args}); // step: ${pickleStepIds.join(',')}`;
   }
 
   /**

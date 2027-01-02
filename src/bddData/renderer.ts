@@ -2,7 +2,7 @@
  * Renders BDD data in test file.
  */
 import { getStepTextWithKeyword } from '../gherkin/helpers';
-import { indent } from '../generate/formatter';
+import { indent, stepCallPrefix } from '../generate/formatter';
 import { FeatureToTestMapper } from '../generate/featureToTestMapper';
 import { TestGen } from '../generate/test';
 import { BddTestData } from './types';
@@ -13,6 +13,7 @@ export class BddDataRenderer {
   constructor(
     private tests: TestGen[],
     private featureToTestMapper: FeatureToTestMapper,
+    private sourceMaps: boolean,
   ) {}
 
   renderFixture() {
@@ -34,10 +35,13 @@ export class BddDataRenderer {
   }
 
   private getBddTestData(test: TestGen): BddTestData {
+    const columns: number[] = [];
     const steps = [...test.stepsData.values()].map(
       ({ pickleStep, gherkinStep, isBg, pomFixtureName, matchedDefinition }) => {
+        const generated = this.featureToTestMapper.getPwStepLocation(pickleStep);
+        columns.push(this.getStepColumn(generated.column, gherkinStep.location.column));
         return {
-          pwStepLine: this.featureToTestMapper.getPwStepLine(pickleStep),
+          pwStepLine: generated.line,
           gherkinStepLine: gherkinStep.location.line,
           keywordType: pickleStep.type,
           textWithKeyword: getStepTextWithKeyword(gherkinStep.keyword, pickleStep.text),
@@ -49,6 +53,7 @@ export class BddDataRenderer {
     );
 
     return {
+      ...this.getReportColumns(columns),
       pwTestLine: this.featureToTestMapper.getPwTestLine(test.pickle),
       pickleLine: test.pickle.location.line,
       skipped: test.skipped || undefined,
@@ -57,5 +62,15 @@ export class BddDataRenderer {
       tags: test.tags,
       steps,
     };
+  }
+
+  private getReportColumns(columns: number[]) {
+    const value = columns.every((column) => column === columns[0]) ? columns[0] : columns;
+    return this.sourceMaps ? { gherkinStepColumns: value } : { pwStepColumns: value };
+  }
+
+  private getStepColumn(generated: number, original?: number) {
+    // The mapper points at the start of the statement. V8 reports the called keyword.
+    return this.sourceMaps ? (original ?? 1) : generated + stepCallPrefix.length + 1;
   }
 }
