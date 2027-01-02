@@ -54,10 +54,6 @@ export class FeatureToTestMapper {
     return this.getPwTestLocation(pickle).line;
   }
 
-  getPwStepLine(pickleStep: PickleStep) {
-    return this.getPwStepLocation(pickleStep).line;
-  }
-
   getPwTestLocation(pickle: Pickle) {
     const location = this.pwTestLocations.get(pickle.id);
     if (!location) throw new Error(`Test location is not found: ${pickle.name}`);

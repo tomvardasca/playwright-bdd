@@ -3,6 +3,7 @@ import { cucumberReporter, defineBddConfig } from 'playwright-bdd';
 
 const testDir = defineBddConfig({
   featuresRoot: 'features',
+  features: process.env.FEATURES || 'features/source-maps.feature',
   sourceMaps: process.env.SOURCE_MAPS !== 'false',
 });
 

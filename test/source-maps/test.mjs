@@ -59,17 +59,39 @@ test(testDir.name, () => {
 
 test(`${testDir.name} (disabled)`, () => {
   testDir.clearDir('.features-gen');
+  testDir.clearDir('actual-reports');
   execPlaywrightTest(testDir.name, {
-    cmd: BDDGEN_CMD,
+    cmd: `${BDDGEN_CMD} && ${PLAYWRIGHT_CMD} --grep "Scenario [12]$"`,
     env: { SOURCE_MAPS: 'false' },
   });
 
   testDir.expectFileNotExist(sourceMapFile);
   testDir.expectFileNotContain(generatedFile, '//# sourceMappingURL=');
 
+  const file = path.normalize(generatedFile);
+  checkReporterStepLocations({
+    'Given I log "scenario 1 message"': { file, line: 7, column: 11 },
+    'Given I log "scenario 2 message"': { file, line: 37, column: 13 },
+  });
+
   const featureContent = testDir.getFileContents(featureFile);
   const sourceHash = crypto.createHash('sha1').update(featureContent).digest('hex').slice(0, 8);
   testDir.expectFileContains(generatedFile, `// Source hash: ${sourceHash}`);
+});
+
+test(`${testDir.name} preserves background and rule step columns`, () => {
+  testDir.clearDir('.features-gen');
+  testDir.clearDir('actual-reports');
+  execPlaywrightTest(testDir.name, {
+    cmd: `${BDDGEN_CMD} && ${PLAYWRIGHT_CMD} features/columns.feature:8`,
+    env: { FEATURES: 'features/columns.feature' },
+  });
+
+  const file = path.normalize('features/columns.feature');
+  checkReporterStepLocations({
+    'Given I log "first"': { file, line: 4, column: 5 },
+    'Given I log "second"': { file, line: 9, column: 7 },
+  });
 });
 
 function checkReporterStepLocations(expectedLocations) {
@@ -80,6 +102,7 @@ function checkReporterStepLocations(expectedLocations) {
       .flatMap(
         (file) => JSON.parse(testDir.getFileContents(`actual-reports/raw-json/${file}`)).steps,
       )
+      .flatMap(allSteps)
       .filter((step) => step.category === 'test.step')
       .map((step) => [
         step.title,
@@ -91,6 +114,10 @@ function checkReporterStepLocations(expectedLocations) {
   );
 
   expect(actualLocations).toEqual(expectedLocations);
+}
+
+function allSteps(step) {
+  return [step, ...step.steps.flatMap(allSteps)];
 }
 
 function readInlineSourceMap() {

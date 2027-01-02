@@ -16,6 +16,9 @@ export type BddFileData = BddTestData[];
 
 export type BddTestData = {
   pwTestLine: number;
+  // One-based report columns, shared when every step starts in the same column.
+  pwStepColumns?: number | number[];
+  gherkinStepColumns?: number | number[];
   pickleLine: number;
   tags: string[];
   skipped?: boolean;
